@@ -1,0 +1,37 @@
+import { fail, redirect } from '@sveltejs/kit';
+import type { Actions, PageServerLoad } from './$types';
+import { register, SESSION_COOKIE } from '$lib/server/auth';
+
+export const load: PageServerLoad = async ({ locals }) => {
+	if (locals.user) redirect(303, '/dashboard');
+	return {};
+};
+
+export const actions: Actions = {
+	default: async ({ request, platform, cookies, getClientAddress }) => {
+		const db = platform?.env?.DB;
+		if (!db) return fail(503, { error: 'Database is not available.' });
+
+		const form = await request.formData();
+		const email = String(form.get('email') ?? '');
+		const phone = String(form.get('phone') ?? '');
+		const password = String(form.get('password') ?? '');
+		// A cheap device signal. A real build pairs this with Turnstile and an OTP.
+		const deviceId = `${getClientAddress()}:${request.headers.get('user-agent') ?? ''}`.slice(0, 120);
+
+		const result = await register(db, { email, phone, password, deviceId });
+		if (!result.ok) {
+			return fail(400, { error: result.error, email, phone });
+		}
+
+		cookies.set(SESSION_COOKIE, result.sessionId, {
+			path: '/',
+			httpOnly: true,
+			sameSite: 'lax',
+			secure: true,
+			maxAge: 60 * 60 * 24 * 30
+		});
+
+		redirect(303, '/dashboard');
+	}
+};

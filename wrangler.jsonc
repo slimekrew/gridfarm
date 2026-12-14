@@ -1,0 +1,28 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "gridbot-clone",
+	"compatibility_date": "2026-12-14",
+	"compatibility_flags": ["nodejs_compat"],
+	"observability": {
+		"enabled": true,
+		"traces": {
+			"enabled": true,
+			"head_sampling_rate": 0.1
+		}
+	},
+	"assets": {
+		"directory": ".svelte-kit/cloudflare",
+		"binding": "ASSETS"
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "gridbot-clone",
+			"database_id": "FILL_WITH_D1_ID",
+			"migrations_dir": "migrations"
+		}
+	],
+	"vars": {
+		"PUBLIC_APP_NAME": "GridFarm"
+	}
+}
