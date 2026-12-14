@@ -12,6 +12,16 @@ import { bindingsAvailable, cronSecret, db as getDb } from '#lib/server/bindings
  * the shared secret in `x-cron-secret`.
  *
  * Replays are safe: `runDailyTick` claims the day key before doing any work.
+ *
+ * The request MUST send `Content-Type: application/json`. SvelteKit's CSRF guard
+ * rejects non-GET requests that arrive with a form content type and no matching
+ * Origin header, so a bare `curl -X POST` with no body is refused with 403
+ * before this handler runs. Sending JSON — even an empty `{}` — skips that guard.
+ *
+ *   curl -X POST https://<worker>/api/cron \
+ *     -H 'Content-Type: application/json' \
+ *     -H "x-cron-secret: $CRON_SECRET" \
+ *     -d '{}'
  */
 export const POST: RequestHandler = async ({ request, url }) => {
 	const db = getDb();

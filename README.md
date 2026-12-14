@@ -91,8 +91,15 @@ The adapter-generated Worker only exports `fetch`, so there is no `scheduled`
 handler for a Cron Trigger. The tick is an authenticated endpoint instead:
 
 ```bash
-curl -X POST https://<worker>/api/cron -H "x-cron-secret: $CRON_SECRET"
+curl -X POST https://<worker>/api/cron \
+  -H 'Content-Type: application/json' \
+  -H "x-cron-secret: $CRON_SECRET" \
+  -d '{}'
 ```
+
+`Content-Type: application/json` is required, not optional: SvelteKit rejects a
+non-GET request that arrives with a form content type and no matching `Origin`
+header, so a bare `curl -X POST` returns 403 before the handler runs.
 
 It is safe to replay — `runDailyTick` claims `(day, kind)` in the `runs` table
 before doing any work, so a second call on the same day is a no-op. Admins can
