@@ -10,9 +10,10 @@ import {
 	withdrawState
 } from '#lib/server/engine';
 import { WITHDRAW } from '#lib/config';
+import { db as getDb } from '#lib/server/bindings';
 
-export const load: PageServerLoad = async ({ locals, platform }) => {
-	const db = platform!.env.DB;
+export const load: PageServerLoad = async ({ locals }) => {
+	const db = getDb();
 	const userId = locals.user!.id;
 
 	const [account, state, history, ledger] = await Promise.all([
@@ -34,8 +35,8 @@ export const load: PageServerLoad = async ({ locals, platform }) => {
 };
 
 export const actions: Actions = {
-	topup: async ({ request, locals, platform }) => {
-		const db = platform!.env.DB;
+	topup: async ({ request, locals }) => {
+		const db = getDb();
 		const form = await request.formData();
 		const amount = Number(form.get('amount'));
 
@@ -44,8 +45,8 @@ export const actions: Actions = {
 		return { toppedUp: amount };
 	},
 
-	withdraw: async ({ request, locals, platform }) => {
-		const db = platform!.env.DB;
+	withdraw: async ({ request, locals }) => {
+		const db = getDb();
 		const form = await request.formData();
 		const amount = Number(form.get('amount'));
 		const destination = String(form.get('destination') ?? '').trim();
@@ -70,8 +71,8 @@ export const actions: Actions = {
 		return { requested: result.data.net, fee: result.data.fee };
 	},
 
-	cancel: async ({ request, locals, platform }) => {
-		const db = platform!.env.DB;
+	cancel: async ({ request, locals }) => {
+		const db = getDb();
 		const form = await request.formData();
 		const id = String(form.get('id') ?? '');
 

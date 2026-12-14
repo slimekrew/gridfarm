@@ -1,9 +1,10 @@
 import type { LayoutServerLoad } from './$types';
 import { getAccount } from '#lib/server/auth';
+import { bindingsAvailable, db as getDb } from '#lib/server/bindings';
 
-export const load: LayoutServerLoad = async ({ locals, platform }) => {
-	const db = platform?.env?.DB;
-	const account = locals.user && db ? await getAccount(db, locals.user.id) : null;
+export const load: LayoutServerLoad = async ({ locals }) => {
+	const ready = bindingsAvailable();
+	const account = locals.user && ready ? await getAccount(getDb(), locals.user.id) : null;
 
 	return {
 		user: locals.user
@@ -16,6 +17,6 @@ export const load: LayoutServerLoad = async ({ locals, platform }) => {
 				}
 			: null,
 		account,
-		bindingsReady: Boolean(db)
+		bindingsReady: ready
 	};
 };

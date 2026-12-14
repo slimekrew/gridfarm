@@ -1,9 +1,10 @@
 import type { PageServerLoad } from './$types';
 import { listBonusStages } from '#lib/server/auth';
 import { BONUS } from '#lib/config';
+import { db as getDb } from '#lib/server/bindings';
 
-export const load: PageServerLoad = async ({ locals, platform }) => {
-	const db = platform!.env.DB;
+export const load: PageServerLoad = async ({ locals }) => {
+	const db = getDb();
 	const rows = await listBonusStages(db, locals.user!.id);
 	const unlocked = rows.filter((r) => r.status === 'UNLOCKED');
 

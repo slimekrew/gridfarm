@@ -1,10 +1,9 @@
 import type { Handle } from '@sveltejs/kit/hooks';
 import { resolveSession, touchActiveDay, destroySession, SESSION_COOKIE } from '#lib/server/auth';
+import { bindingsAvailable, db as getDb } from '#lib/server/bindings';
 
 export const handle: Handle = async ({ event, resolve }) => {
-	const db = event.platform?.env?.DB;
-
-	if (!db) {
+	if (!bindingsAvailable()) {
 		// Local `vite preview` runs without bindings. Fail loudly rather than
 		// serving a half-dead app that silently loses money.
 		event.locals.user = null;
@@ -12,6 +11,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 		return resolve(event);
 	}
 
+	const db = getDb();
 	const sessionId = event.cookies.get(SESSION_COOKIE);
 	const user = await resolveSession(db, sessionId);
 

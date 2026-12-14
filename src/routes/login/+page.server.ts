@@ -1,6 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { login, SESSION_COOKIE } from '#lib/server/auth';
+import { bindingsAvailable, db as getDb } from '#lib/server/bindings';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	if (locals.user) redirect(303, '/dashboard');
@@ -8,9 +9,9 @@ export const load: PageServerLoad = async ({ locals }) => {
 };
 
 export const actions: Actions = {
-	default: async ({ request, platform, cookies }) => {
-		const db = platform?.env?.DB;
-		if (!db) return fail(503, { error: 'Database is not available.' });
+	default: async ({ request, cookies }) => {
+		if (!bindingsAvailable()) return fail(503, { error: 'Database is not available.' });
+		const db = getDb();
 
 		const form = await request.formData();
 		const email = String(form.get('email') ?? '');

@@ -1,6 +1,7 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { runDailyTick } from '#lib/server/engine';
+import { bindingsAvailable, cronSecret, db as getDb } from '#lib/server/bindings';
 
 /**
  * Daily tick over HTTP.
@@ -12,9 +13,9 @@ import { runDailyTick } from '#lib/server/engine';
  *
  * Replays are safe: `runDailyTick` claims the day key before doing any work.
  */
-export const POST: RequestHandler = async ({ request, platform, url }) => {
-	const db = platform!.env.DB;
-	const expected = platform!.env.CRON_SECRET ?? '';
+export const POST: RequestHandler = async ({ request, url }) => {
+	const db = getDb();
+	const expected = cronSecret();
 
 	const supplied = request.headers.get('x-cron-secret') ?? url.searchParams.get('key') ?? '';
 	if (!expected || supplied !== expected) {
@@ -26,6 +27,6 @@ export const POST: RequestHandler = async ({ request, platform, url }) => {
 	return json(summary);
 };
 
-export const GET: RequestHandler = async ({ platform }) => {
-	return json({ ok: true, ready: Boolean(platform?.env?.DB) });
+export const GET: RequestHandler = async () => {
+	return json({ ok: true, ready: bindingsAvailable() });
 };

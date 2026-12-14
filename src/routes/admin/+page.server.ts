@@ -1,10 +1,11 @@
 import { error, fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { adminAdvance, adminQueue, runDailyTick } from '#lib/server/engine';
+import { db as getDb } from '#lib/server/bindings';
 
-export const load: PageServerLoad = async ({ locals, platform }) => {
+export const load: PageServerLoad = async ({ locals }) => {
 	if (!locals.user?.isAdmin) error(403, 'Admins only');
-	const db = platform!.env.DB;
+	const db = getDb();
 
 	const [queue] = await Promise.all([adminQueue(db)]);
 	const totals = queue.reduce(
@@ -22,9 +23,9 @@ export const load: PageServerLoad = async ({ locals, platform }) => {
 };
 
 export const actions: Actions = {
-	advance: async ({ request, locals, platform }) => {
+	advance: async ({ request, locals }) => {
 		if (!locals.user?.isAdmin) return fail(403, { error: 'Admins only' });
-		const db = platform!.env.DB;
+		const db = getDb();
 
 		const form = await request.formData();
 		const id = String(form.get('id') ?? '');
@@ -39,9 +40,9 @@ export const actions: Actions = {
 		return { ok: true, status: result.data.status };
 	},
 
-	tick: async ({ locals, platform }) => {
+	tick: async ({ locals }) => {
 		if (!locals.user?.isAdmin) return fail(403, { error: 'Admins only' });
-		const db = platform!.env.DB;
+		const db = getDb();
 		const summary = await runDailyTick(db);
 		return { tick: summary };
 	}

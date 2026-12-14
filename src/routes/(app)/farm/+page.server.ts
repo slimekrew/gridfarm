@@ -3,9 +3,10 @@ import type { Actions, PageServerLoad } from './$types';
 import { getAccount } from '#lib/server/auth';
 import { activeSlotCounts, listFarms, purchase } from '#lib/server/engine';
 import { TIERS, multipleOf } from '#lib/config';
+import { db as getDb } from '#lib/server/bindings';
 
-export const load: PageServerLoad = async ({ locals, platform }) => {
-	const db = platform!.env.DB;
+export const load: PageServerLoad = async ({ locals }) => {
+	const db = getDb();
 	const userId = locals.user!.id;
 
 	const [account, counts, farms] = await Promise.all([
@@ -27,8 +28,8 @@ export const load: PageServerLoad = async ({ locals, platform }) => {
 };
 
 export const actions: Actions = {
-	buy: async ({ request, locals, platform }) => {
-		const db = platform!.env.DB;
+	buy: async ({ request, locals }) => {
+		const db = getDb();
 		const form = await request.formData();
 		const tier = String(form.get('tier') ?? '');
 
