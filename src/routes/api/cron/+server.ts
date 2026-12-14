@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { runDailyTick } from '$lib/server/engine';
+import { runDailyTick } from '#lib/server/engine';
 
 /**
  * Daily tick over HTTP.

@@ -12,8 +12,8 @@
 
 import type { DB } from './db';
 import { all, first, guardedUpdate, newId, recordLedger, run } from './db';
-import { dayKey, daysBetween, addDays } from '$lib/format';
-import { TIER_BY_ID, WITHDRAW, feeFor, netOf, type TierId } from '$lib/config';
+import { dayKey, daysBetween, addDays } from '#lib/format';
+import { TIER_BY_ID, WITHDRAW, feeFor, netOf, type TierId } from '#lib/config';
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 

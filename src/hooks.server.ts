@@ -1,5 +1,5 @@
-import type { Handle } from '@sveltejs/kit';
-import { resolveSession, touchActiveDay, destroySession, SESSION_COOKIE } from '$lib/server/auth';
+import type { Handle } from '@sveltejs/kit/hooks';
+import { resolveSession, touchActiveDay, destroySession, SESSION_COOKIE } from '#lib/server/auth';
 
 export const handle: Handle = async ({ event, resolve }) => {
 	const db = event.platform?.env?.DB;

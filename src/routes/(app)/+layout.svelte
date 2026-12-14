@@ -2,7 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import type { LayoutData } from './$types';
 	import { page } from '$app/state';
-	import { money } from '$lib/format';
+	import { money } from '#lib/format';
 
 	let { data, children }: { data: LayoutData; children: Snippet } = $props();
 

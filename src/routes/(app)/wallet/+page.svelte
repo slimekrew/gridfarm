@@ -1,11 +1,11 @@
 <script lang="ts">
 	import type { PageData, ActionData } from './$types';
-	import { money, shortDateTime, shortDate } from '$lib/format';
-	import { feeFor, netOf } from '$lib/config';
+	import { money, shortDateTime, shortDate } from '#lib/format';
+	import { feeFor, netOf, WITHDRAW } from '#lib/config';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
-	let amount = $state(data.withdraw.min);
+	let amount = $state<number>(WITHDRAW.min);
 	let topupAmount = $state(200);
 	const fee = $derived(feeFor(amount || 0));
 	const net = $derived(netOf(amount || 0));

@@ -1,6 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { destroySession, SESSION_COOKIE } from '$lib/server/auth';
+import { destroySession, SESSION_COOKIE } from '#lib/server/auth';
 
 export const POST: RequestHandler = async ({ platform, cookies }) => {
 	const db = platform?.env?.DB;

@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { Dialog } from 'bits-ui';
 	import type { PageData, ActionData } from './$types';
-	import { money } from '$lib/format';
-	import type { TierId } from '$lib/config';
+	import { money } from '#lib/format';
+	import type { TierId } from '#lib/config';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 

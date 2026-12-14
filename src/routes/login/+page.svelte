@@ -30,7 +30,6 @@
 				type="email"
 				required
 				autocomplete="email"
-				value={form?.email ?? ''}
 				class="w-full rounded-xl border border-ink-600 bg-ink-900 px-4 py-3 text-base outline-none focus:border-mint-500"
 			/>
 		</label>

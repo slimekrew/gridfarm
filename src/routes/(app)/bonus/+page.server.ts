@@ -1,6 +1,6 @@
 import type { PageServerLoad } from './$types';
-import { listBonusStages } from '$lib/server/auth';
-import { BONUS } from '$lib/config';
+import { listBonusStages } from '#lib/server/auth';
+import { BONUS } from '#lib/config';
 
 export const load: PageServerLoad = async ({ locals, platform }) => {
 	const db = platform!.env.DB;

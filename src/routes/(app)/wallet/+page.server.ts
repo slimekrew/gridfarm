@@ -1,6 +1,6 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { getAccount } from '$lib/server/auth';
+import { getAccount } from '#lib/server/auth';
 import {
 	cancelWithdrawal,
 	deposit,
@@ -8,8 +8,8 @@ import {
 	recentLedger,
 	requestWithdrawal,
 	withdrawState
-} from '$lib/server/engine';
-import { WITHDRAW } from '$lib/config';
+} from '#lib/server/engine';
+import { WITHDRAW } from '#lib/config';
 
 export const load: PageServerLoad = async ({ locals, platform }) => {
 	const db = platform!.env.DB;

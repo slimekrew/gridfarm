@@ -1,6 +1,6 @@
 import { error, fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { adminAdvance, adminQueue, runDailyTick } from '$lib/server/engine';
+import { adminAdvance, adminQueue, runDailyTick } from '#lib/server/engine';
 
 export const load: PageServerLoad = async ({ locals, platform }) => {
 	if (!locals.user?.isAdmin) error(403, 'Admins only');
@@ -8,7 +8,7 @@ export const load: PageServerLoad = async ({ locals, platform }) => {
 
 	const [queue] = await Promise.all([adminQueue(db)]);
 	const totals = queue.reduce(
-		(acc, row) => {
+		(acc: { count: number; gross: number; net: number; review: number }, row) => {
 			acc.count += 1;
 			acc.gross += row.amount;
 			acc.net += row.net;

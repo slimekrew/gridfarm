@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { ActionData } from './$types';
-	import { money } from '$lib/format';
+	import { money } from '#lib/format';
 
 	let { form }: { form: ActionData } = $props();
 </script>
@@ -37,7 +37,6 @@
 				type="email"
 				required
 				autocomplete="email"
-				value={form?.email ?? ''}
 				class="w-full rounded-xl border border-ink-600 bg-ink-900 px-4 py-3 text-base outline-none focus:border-mint-500"
 				placeholder="you@email.com"
 			/>
@@ -50,7 +49,6 @@
 				type="tel"
 				required
 				autocomplete="tel"
-				value={form?.phone ?? ''}
 				class="w-full rounded-xl border border-ink-600 bg-ink-900 px-4 py-3 text-base outline-none focus:border-mint-500"
 				placeholder="09171234567"
 			/>

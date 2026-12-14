@@ -1,5 +1,5 @@
 import type { PageServerLoad } from './$types';
-import { TIERS, WITHDRAW, multipleOf, breakEvenDays } from '$lib/config';
+import { TIERS, WITHDRAW, multipleOf, breakEvenDays } from '#lib/config';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	return {

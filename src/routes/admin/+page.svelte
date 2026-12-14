@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { PageData, ActionData } from './$types';
-	import { money, shortDateTime } from '$lib/format';
+	import { money, shortDateTime } from '#lib/format';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 </script>

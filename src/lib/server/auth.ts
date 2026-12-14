@@ -1,7 +1,7 @@
 import type { DB } from './db';
 import { all, first, newId, run } from './db';
 import { hashPassword, normalisePhone, randomToken, verifyPassword } from './crypto';
-import { dayKey } from '$lib/format';
+import { dayKey } from '#lib/format';
 
 export const SESSION_COOKIE = 'gf_session';
 const SESSION_TTL_MS = 30 * 86_400_000;

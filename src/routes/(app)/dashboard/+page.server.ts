@@ -1,7 +1,7 @@
 import type { PageServerLoad } from './$types';
-import { getAccount } from '$lib/server/auth';
-import { listFarms, withdrawState, activeSlotCounts } from '$lib/server/engine';
-import { TIERS, TOTAL_SLOTS, WITHDRAW } from '$lib/config';
+import { getAccount } from '#lib/server/auth';
+import { listFarms, withdrawState, activeSlotCounts } from '#lib/server/engine';
+import { TIERS, TOTAL_SLOTS, WITHDRAW } from '#lib/config';
 
 export const load: PageServerLoad = async ({ locals, platform }) => {
 	const db = platform!.env.DB;

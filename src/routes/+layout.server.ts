@@ -1,5 +1,5 @@
 import type { LayoutServerLoad } from './$types';
-import { getAccount } from '$lib/server/auth';
+import { getAccount } from '#lib/server/auth';
 
 export const load: LayoutServerLoad = async ({ locals, platform }) => {
 	const db = platform?.env?.DB;

@@ -10,6 +10,9 @@ export default defineConfig({
 			compilerOptions: {
 				runes: ({ filename }) => (filename.split(/[/\\]/).includes('node_modules') ? undefined : true)
 			},
+			// SvelteKit 3 ships `#lib` as the package-imports convention, but the
+			// bundler and the type checker still need a real alias.
+			alias: { '#lib': 'src/lib' },
 			adapter: adapter()
 		})
 	]
