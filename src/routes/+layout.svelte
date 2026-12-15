@@ -7,8 +7,8 @@
 </script>
 
 <svelte:head>
-	<title>GridFarm</title>
-	<meta name="description" content="Run a farm. Cash out every other day." />
+	<title>EarnValley</title>
+	<meta name="description" content="Plant a farm. Get paid every day. Cash out every other day." />
 	<meta name="theme-color" content="#07090c" />
 </svelte:head>
 

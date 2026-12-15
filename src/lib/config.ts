@@ -108,4 +108,4 @@ export function breakEvenDays(tier: Tier): number {
 	return tier.price / tier.daily;
 }
 
-export const APP_NAME = 'GridFarm';
+export const APP_NAME = 'EarnValley';

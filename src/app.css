@@ -1,5 +1,35 @@
 @import 'tailwindcss';
 
+/* ── Self-hosted faces ───────────────────────────────────────────────────────
+   Three families, three jobs, no network dependency at runtime:
+     Bricolage Grotesque  display — brand, headings, tier names
+     Inter                text    — body copy, labels, forms, navigation
+     JetBrains Mono       numeric — money, dates, counters, phone numbers
+   Latin subsets only; the full unicode ranges are never requested. */
+@font-face {
+	font-family: 'Bricolage Grotesque';
+	font-style: normal;
+	font-weight: 600 800;
+	font-display: swap;
+	src: url('/fonts/bricolage-600-800.woff2') format('woff2');
+}
+
+@font-face {
+	font-family: 'Inter';
+	font-style: normal;
+	font-weight: 400 700;
+	font-display: swap;
+	src: url('/fonts/inter-400-700.woff2') format('woff2');
+}
+
+@font-face {
+	font-family: 'JetBrains Mono';
+	font-style: normal;
+	font-weight: 400 700;
+	font-display: swap;
+	src: url('/fonts/jetbrains-mono-400-700.woff2') format('woff2');
+}
+
 @theme {
 	--color-ink-950: #07090c;
 	--color-ink-900: #0b0f14;
@@ -10,7 +40,10 @@
 	--color-mint-500: #22c785;
 	--color-mint-600: #16a06a;
 	--color-amber-450: #f5b544;
+
+	--font-display: 'Bricolage Grotesque', 'Inter', ui-sans-serif, system-ui, sans-serif;
 	--font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+	--font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 @layer base {
@@ -22,9 +55,52 @@
 		background-color: var(--color-ink-950);
 		color: #e6edf6;
 		font-family: var(--font-sans);
+		font-feature-settings: 'cv05' 1, 'ss03' 1;
+	}
+	h1,
+	h2,
+	h3,
+	h4 {
+		font-family: var(--font-display);
+		font-weight: 700;
+		letter-spacing: -0.02em;
+	}
+	h1 {
+		font-weight: 800;
+		letter-spacing: -0.035em;
 	}
 	::selection {
 		background: var(--color-mint-500);
 		color: #06110c;
+	}
+	/* Money, dates and counters must never shift width as digits change. */
+	input[type='number'],
+	input[type='tel'],
+	time {
+		font-family: var(--font-mono);
+		font-variant-numeric: tabular-nums;
+	}
+}
+
+@layer utilities {
+	/* Numeric voice: figures, timestamps, phone numbers, term lengths. */
+	.num {
+		font-family: var(--font-mono);
+		font-variant-numeric: tabular-nums;
+		letter-spacing: -0.02em;
+	}
+	/* Small caps label sitting above a figure. */
+	.label {
+		font-family: var(--font-sans);
+		font-size: 11px;
+		font-weight: 600;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--color-slate-500);
+	}
+	.wordmark {
+		font-family: var(--font-display);
+		font-weight: 800;
+		letter-spacing: -0.03em;
 	}
 }
