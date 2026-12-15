@@ -3,6 +3,9 @@
 	"name": "gridfarm",
 	"compatibility_date": "2026-12-14",
 	"compatibility_flags": ["nodejs_compat"],
+	// Keep the *.workers.dev hostname alive alongside the custom domain so the
+	// old URL keeps serving during and after a domain cutover.
+	"workers_dev": true,
 	"observability": {
 		"enabled": true,
 		"traces": {
@@ -14,6 +17,14 @@
 		"directory": ".svelte-kit/cloudflare/client",
 		"binding": "ASSETS"
 	},
+	// Custom domains. Only zones Cloudflare reports as `active` may be listed
+	// here — a pending zone hard-fails the whole deploy and blocks every other
+	// change. Re-enable this block once earnvalley.xyz activates:
+	//   dig +short NS earnvalley.xyz @1.1.1.1   → matt + meadow
+	// "routes": [
+	// 	{ "pattern": "earnvalley.xyz", "custom_domain": true },
+	// 	{ "pattern": "www.earnvalley.xyz", "custom_domain": true }
+	// ],
 	"d1_databases": [
 		{
 			"binding": "DB",
