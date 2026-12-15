@@ -17,10 +17,11 @@
 		"directory": ".svelte-kit/cloudflare/client",
 		"binding": "ASSETS"
 	},
-	// Custom domains. Only zones Cloudflare reports as `active` may be listed
-	// here — a pending zone hard-fails the whole deploy and blocks every other
-	// change. Re-enable this block once earnvalley.xyz activates:
-	//   dig +short NS earnvalley.xyz @1.1.1.1   → matt + meadow
+	// Custom domains for earnvalley.xyz. Both hostnames are attached to this
+	// Worker (custom-domain bindings created on the zone, certs issued by
+	// Cloudflare). Keep the block commented: this account token gets
+	// 405/10405 on the Workers Domains POST that wrangler's routes block issues,
+	// and a failed attach aborts the entire deploy.
 	// "routes": [
 	// 	{ "pattern": "earnvalley.xyz", "custom_domain": true },
 	// 	{ "pattern": "www.earnvalley.xyz", "custom_domain": true }
