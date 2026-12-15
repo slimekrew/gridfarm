@@ -1,9 +1,10 @@
 /**
  * The money engine.
  *
- * Two buckets, one direction each:
- *   `available` (shown as "Credit")  — top-up money. Buys farms. Never withdrawable.
- *   `earned`    (shown as "Earned")  — farm income + referral commission. Withdrawable.
+ * Two buckets, both cashable, kept visually separate:
+ *   `available` (shown as "Credit")  — top-up money. Buys farms, or cashes out.
+ *   `earned`    (shown as "Earned")  — farm income + referral commission.
+ * Withdrawals name their `source`, so a cancel or reject restores the right bucket.
  *
  * Invariants:
  *  - `accounts` is the truth; `ledger` is the audit trail written beside it.
@@ -317,9 +318,18 @@ async function payReferral(
 	return amount;
 }
 
+export type WithdrawSource = 'earned' | 'credit';
+
 export interface WithdrawState {
 	/** An order that is still open — requested or processing. */
-	open: { id: string; amount: number; net: number; status: string; createdAt: number } | null;
+	open: {
+		id: string;
+		amount: number;
+		net: number;
+		status: string;
+		source: WithdrawSource;
+		createdAt: number;
+	} | null;
 	lastAt: number | null;
 	nextEligibleAt: number | null;
 	hasFarm: boolean;
@@ -329,9 +339,9 @@ export interface WithdrawState {
 
 export async function withdrawState(db: DB, userId: string): Promise<WithdrawState> {
 	const [openOrder, last, farmCount] = await Promise.all([
-		first<{ id: string; amount: number; net: number; status: string; created_at: number }>(
+		first<{ id: string; amount: number; net: number; status: string; source: string; created_at: number }>(
 			db,
-			`SELECT id, amount, net, status, created_at FROM withdrawals
+			`SELECT id, amount, net, status, source, created_at FROM withdrawals
 			 WHERE user_id = ? AND status IN ('REQUESTED', 'PROCESSING')
 			 ORDER BY created_at DESC LIMIT 1`,
 			userId
@@ -362,6 +372,7 @@ export async function withdrawState(db: DB, userId: string): Promise<WithdrawSta
 					amount: openOrder.amount,
 					net: openOrder.net,
 					status: openOrder.status,
+					source: openOrder.source === 'credit' ? 'credit' : 'earned',
 					createdAt: openOrder.created_at
 				}
 			: null,
@@ -373,12 +384,26 @@ export async function withdrawState(db: DB, userId: string): Promise<WithdrawSta
 	};
 }
 
-/** Withdrawals come out of `earned` only — top-up credit is not cashable. */
+/** Returns held money to the bucket it came from. A wrong column here mints money. */
+async function restoreHold(db: DB, userId: string, source: WithdrawSource, amount: number) {
+	await run(
+		db,
+		source === 'credit'
+			? 'UPDATE accounts SET available = available + ?, held = held - ? WHERE user_id = ?'
+			: 'UPDATE accounts SET earned = earned + ?, held = held - ? WHERE user_id = ?',
+		amount,
+		amount,
+		userId
+	);
+}
+
+/** Withdrawals name their bucket. Credit drains `available`, earned drains `earned`. */
 export async function requestWithdrawal(
 	db: DB,
 	userId: string,
 	amount: number,
-	destination: string
+	destination: string,
+	source: WithdrawSource = 'earned'
 ): Promise<Result<{ id: string; net: number; fee: number }>> {
 	if (!Number.isInteger(amount)) return { ok: false, error: 'Whole pesos only.' };
 	if (amount < WITHDRAW.min) return { ok: false, error: `Minimum payout is ₱${WITHDRAW.min}.` };
@@ -392,36 +417,51 @@ export async function requestWithdrawal(
 	const id = newId('wdr');
 	const now = Date.now();
 
-	// Hold, not debit. The amount leaves `earned` immediately so it cannot be
+	// Hold, not debit. The amount leaves its bucket immediately so it cannot be
 	// requested twice, and sits in `held` until an admin sends or rejects it.
 	const held = await guardedUpdate(
 		db,
-		'UPDATE accounts SET earned = earned - ?, held = held + ? WHERE user_id = ? AND earned >= ?',
+		source === 'credit'
+			? 'UPDATE accounts SET available = available - ?, held = held + ? WHERE user_id = ? AND available >= ?'
+			: 'UPDATE accounts SET earned = earned - ?, held = held + ? WHERE user_id = ? AND earned >= ?',
 		amount,
 		amount,
 		userId,
 		amount
 	);
-	if (!held) return { ok: false, error: 'Not enough earned balance.' };
+	if (!held) {
+		return {
+			ok: false,
+			error: source === 'credit' ? 'Not enough credit balance.' : 'Not enough earned balance.'
+		};
+	}
 
 	try {
 		await run(
 			db,
-			`INSERT INTO withdrawals (id, user_id, amount, fee, net, status, destination, created_at, updated_at)
-			 VALUES (?, ?, ?, ?, ?, 'REQUESTED', ?, ?, ?)`,
+			`INSERT INTO withdrawals (id, user_id, amount, fee, net, status, destination, source, created_at, updated_at)
+			 VALUES (?, ?, ?, ?, ?, 'REQUESTED', ?, ?, ?, ?)`,
 			id,
 			userId,
 			amount,
 			fee,
 			net,
 			destination,
+			source,
 			now,
 			now
 		);
-		await recordLedger(db, userId, 'WITHDRAW_HOLD', -amount, id, 'Payout requested');
+		await recordLedger(
+			db,
+			userId,
+			'WITHDRAW_HOLD',
+			-amount,
+			id,
+			source === 'credit' ? 'Payout requested from credit' : 'Payout requested'
+		);
 	} catch {
 		// Release the hold so a failed insert cannot strand the funds.
-		await run(db, 'UPDATE accounts SET earned = earned + ?, held = held - ? WHERE user_id = ?', amount, amount, userId);
+		await restoreHold(db, userId, source, amount);
 		return { ok: false, error: 'Could not create the payout. Try again.' };
 	}
 
@@ -429,9 +469,9 @@ export async function requestWithdrawal(
 }
 
 export async function cancelWithdrawal(db: DB, userId: string, id: string): Promise<Result<null>> {
-	const row = await first<{ amount: number; status: string }>(
+	const row = await first<{ amount: number; status: string; source: string }>(
 		db,
-		'SELECT amount, status FROM withdrawals WHERE id = ? AND user_id = ?',
+		'SELECT amount, status, source FROM withdrawals WHERE id = ? AND user_id = ?',
 		id,
 		userId
 	);
@@ -446,7 +486,7 @@ export async function cancelWithdrawal(db: DB, userId: string, id: string): Prom
 	);
 	if (!updated) return { ok: false, error: 'That payout already moved.' };
 
-	await run(db, 'UPDATE accounts SET earned = earned + ?, held = held - ? WHERE user_id = ?', row.amount, row.amount, userId);
+	await restoreHold(db, userId, row.source === 'credit' ? 'credit' : 'earned', row.amount);
 	await recordLedger(db, userId, 'WITHDRAW_RELEASE', row.amount, id, 'Payout cancelled');
 	return { ok: true, data: null };
 }
@@ -457,11 +497,14 @@ export async function adminAdvance(
 	id: string,
 	action: 'approve' | 'send' | 'reject'
 ): Promise<Result<{ status: string }>> {
-	const row = await first<{ id: string; user_id: string; amount: number; net: number; status: string }>(
-		db,
-		'SELECT id, user_id, amount, net, status FROM withdrawals WHERE id = ?',
-		id
-	);
+	const row = await first<{
+		id: string;
+		user_id: string;
+		amount: number;
+		net: number;
+		status: string;
+		source: string;
+	}>(db, 'SELECT id, user_id, amount, net, status, source FROM withdrawals WHERE id = ?', id);
 	if (!row) return { ok: false, error: 'Payout not found.' };
 
 	const now = Date.now();
@@ -514,7 +557,7 @@ export async function adminAdvance(
 	);
 	if (!ok) return { ok: false, error: 'State changed.' };
 
-	await run(db, 'UPDATE accounts SET earned = earned + ?, held = held - ? WHERE user_id = ?', row.amount, row.amount, row.user_id);
+	await restoreHold(db, row.user_id, row.source === 'credit' ? 'credit' : 'earned', row.amount);
 	await recordLedger(db, row.user_id, 'WITHDRAW_RELEASE', row.amount, id, 'Payout rejected — funds returned');
 	return { ok: true, data: { status: 'REJECTED' } };
 }
@@ -554,6 +597,7 @@ export interface QueueRow {
 	net: number;
 	status: string;
 	destination: string;
+	source: WithdrawSource;
 	createdAt: number;
 	review: boolean;
 }
@@ -568,10 +612,11 @@ export async function adminQueue(db: DB): Promise<QueueRow[]> {
 		net: number;
 		status: string;
 		destination: string;
+		source: string;
 		created_at: number;
 	}>(
 		db,
-		`SELECT w.id, w.user_id, u.email, w.amount, w.fee, w.net, w.status, w.destination, w.created_at
+		`SELECT w.id, w.user_id, u.email, w.amount, w.fee, w.net, w.status, w.destination, w.source, w.created_at
 		 FROM withdrawals w JOIN users u ON u.id = w.user_id
 		 WHERE w.status IN ('REQUESTED', 'PROCESSING')
 		 ORDER BY w.amount DESC, w.created_at ASC`
@@ -585,6 +630,7 @@ export async function adminQueue(db: DB): Promise<QueueRow[]> {
 		net: r.net,
 		status: r.status,
 		destination: r.destination,
+		source: r.source === 'credit' ? 'credit' : 'earned',
 		createdAt: r.created_at,
 		review: r.amount > WITHDRAW.manualReviewAbove
 	}));
@@ -596,13 +642,14 @@ export interface PayoutHistoryRow {
 	net: number;
 	status: string;
 	destination: string;
+	source: WithdrawSource;
 	createdAt: number;
 }
 
 export async function payoutHistory(db: DB, userId: string, limit = 20): Promise<PayoutHistoryRow[]> {
 	return all<PayoutHistoryRow>(
 		db,
-		`SELECT id, amount, net, status, destination, created_at AS createdAt
+		`SELECT id, amount, net, status, destination, source, created_at AS createdAt
 		 FROM withdrawals WHERE user_id = ? ORDER BY created_at DESC LIMIT ?`,
 		userId,
 		limit

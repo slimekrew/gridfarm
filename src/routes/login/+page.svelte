@@ -16,7 +16,7 @@
 	</div>
 
 	<h1 class="enter text-3xl" style="--d:50ms">Welcome back</h1>
-	<p class="enter-fade mt-1 text-sm text-slate-400">Pick up where your farms left off.</p>
+	<p class="enter-fade mt-1 text-sm text-moss-400">Pick up where your farms left off.</p>
 
 	{#if form?.error}
 		<div
@@ -29,8 +29,8 @@
 
 	<form method="POST" class="mt-6 space-y-4">
 		<label class="block">
-			<span class="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-slate-300">
-				<Icon name="user" size={14} class="text-slate-500" />
+			<span class="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-moss-300">
+				<Icon name="user" size={14} class="text-moss-500" />
 				Email
 			</span>
 			<input
@@ -42,8 +42,8 @@
 			/>
 		</label>
 		<label class="block">
-			<span class="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-slate-300">
-				<Icon name="lock" size={14} class="text-slate-500" />
+			<span class="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-moss-300">
+				<Icon name="lock" size={14} class="text-moss-500" />
 				Password
 			</span>
 			<input
@@ -63,7 +63,7 @@
 		</button>
 	</form>
 
-	<p class="mt-6 text-center text-sm text-slate-400">
+	<p class="mt-6 text-center text-sm text-moss-400">
 		No account? <a href="/register" class="font-semibold text-mint-400 hover:underline">Create one</a>
 	</p>
 </div>

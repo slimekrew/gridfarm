@@ -17,16 +17,16 @@
 				<Icon name="shield" size={19} class="text-amber-450" />
 				Payout desk
 			</h1>
-			<p class="mt-1 text-sm text-slate-400">
+			<p class="mt-1 text-sm text-moss-400">
 				Approve, send, or reject. Small payouts clear the fast lane — anything above
-				<span class="num text-slate-300">₱20,000</span> is flagged for review.
+				<span class="num text-moss-300">₱20,000</span> is flagged for review.
 			</p>
 		</div>
 		<a
 			href="/dashboard"
-			class="inline-flex items-center gap-1.5 rounded-xl border border-ink-600 px-4 py-2.5 text-sm font-semibold text-slate-200"
+			class="inline-flex items-center gap-1.5 rounded-xl border border-ink-600 px-4 py-2.5 text-sm font-semibold text-moss-200"
 		>
-			<Icon name="grid" size={15} class="text-slate-500" />
+			<Icon name="grid" size={15} class="text-moss-500" />
 			Back to app
 		</a>
 	</div>
@@ -42,28 +42,28 @@
 	{/if}
 
 	<div class="grid gap-3 sm:grid-cols-4">
-		<div class="rounded-2xl border border-ink-700 bg-ink-900 p-4">
+		<div class="rounded-[20px] border border-ink-700 bg-ink-900 p-4">
 			<div class="flex items-center justify-between">
 				<p class="label">In queue</p>
-				<Icon name="clock" size={15} class="text-slate-500" />
+				<Icon name="clock" size={15} class="text-moss-500" />
 			</div>
 			<p class="num mt-1 text-2xl font-semibold tracking-tight">{data.totals.count}</p>
 		</div>
-		<div class="rounded-2xl border border-ink-700 bg-ink-900 p-4">
+		<div class="rounded-[20px] border border-ink-700 bg-ink-900 p-4">
 			<div class="flex items-center justify-between">
 				<p class="label">Gross</p>
-				<Icon name="coins" size={15} class="text-slate-500" />
+				<Icon name="coins" size={15} class="text-moss-500" />
 			</div>
 			<p class="num mt-1 text-2xl font-semibold tracking-tight">{money(data.totals.gross)}</p>
 		</div>
-		<div class="rounded-2xl border border-ink-700 bg-ink-900 p-4">
+		<div class="rounded-[20px] border border-ink-700 bg-ink-900 p-4">
 			<div class="flex items-center justify-between">
 				<p class="label">Net out</p>
 				<Icon name="banknote" size={15} class="text-mint-400/70" />
 			</div>
 			<p class="num mt-1 text-2xl font-semibold tracking-tight text-mint-400">{money(data.totals.net)}</p>
 		</div>
-		<div class="rounded-2xl border border-ink-700 bg-ink-900 p-4">
+		<div class="rounded-[20px] border border-ink-700 bg-ink-900 p-4">
 			<div class="flex items-center justify-between">
 				<p class="label">Flagged</p>
 				<Icon name="alert" size={15} class="text-amber-450/70" />
@@ -72,14 +72,14 @@
 		</div>
 	</div>
 
-	<form method="POST" action="?/tick" class="rounded-2xl border border-ink-700 bg-ink-900 p-4">
+	<form method="POST" action="?/tick" class="rounded-[20px] border border-ink-700 bg-ink-900 p-4">
 		<div class="flex flex-wrap items-center justify-between gap-3">
 			<div>
 				<p class="flex items-center gap-2 text-sm font-semibold">
-					<Icon name="hourglass" size={14} class="text-slate-500" />
+					<Icon name="hourglass" size={14} class="text-moss-500" />
 					Daily tick
 				</p>
-				<p class="text-xs text-slate-500">
+				<p class="text-xs text-moss-500">
 					Credits every farm whose 24-hour window has opened. Safe to replay — each farm is claimed before it pays.
 				</p>
 			</div>
@@ -93,16 +93,16 @@
 		</div>
 	</form>
 
-	<div class="rounded-2xl border border-ink-700 bg-ink-900">
+	<div class="rounded-[20px] border border-ink-700 bg-ink-900">
 		<div class="flex items-center justify-between border-b border-ink-800 px-5 py-3.5">
 			<h2 class="flex items-center gap-2 text-base">
-				<Icon name="layers" size={16} class="text-slate-500" />
+				<Icon name="layers" size={16} class="text-moss-500" />
 				Queue
 			</h2>
-			<span class="num text-xs text-slate-500">{data.queue.length}</span>
+			<span class="num text-xs text-moss-500">{data.queue.length}</span>
 		</div>
 		{#if data.queue.length === 0}
-			<p class="px-5 py-8 text-center text-sm text-slate-500">Queue is empty.</p>
+			<p class="px-5 py-8 text-center text-sm text-moss-500">Queue is empty.</p>
 		{:else}
 			<ul class="divide-y divide-ink-800">
 				{#each data.queue as row}
@@ -111,8 +111,16 @@
 							<div>
 								<div class="flex items-center gap-2">
 									<p class="num font-semibold">{money(row.amount)}</p>
-									<span class="rounded-full bg-ink-800 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+									<span class="rounded-full bg-ink-800 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-moss-400">
 										{row.status.toLowerCase()}
+									</span>
+									<span
+										class="rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider {row.source ===
+										'credit'
+											? 'border-gold-400/40 bg-gold-400/10 text-gold-300'
+											: 'border-mint-500/40 bg-mint-500/10 text-mint-400'}"
+									>
+										{row.source}
 									</span>
 									{#if row.review}
 										<span class="inline-flex items-center gap-1 rounded-full bg-amber-450/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-450">
@@ -121,8 +129,8 @@
 										</span>
 									{/if}
 								</div>
-								<p class="mt-1 text-sm text-slate-400">{row.email} → <span class="num">{row.destination}</span></p>
-								<p class="num text-xs text-slate-500">
+								<p class="mt-1 text-sm text-moss-400">{row.email} → <span class="num">{row.destination}</span></p>
+								<p class="num text-xs text-moss-500">
 									net {money(row.net)} · fee {money(row.fee)} · {shortDateTime(row.createdAt)}
 								</p>
 							</div>

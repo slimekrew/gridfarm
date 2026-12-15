@@ -30,16 +30,27 @@
 	src: url('/fonts/jetbrains-mono-400-700.woff2') format('woff2');
 }
 
+/* Deep forest canvas, one green for farm money, one gold for bought money.
+   Two accents means green stops competing with itself: mint is earned,
+   gold is credit, and nothing else earns a saturated fill. */
 @theme {
-	--color-ink-950: #07090c;
-	--color-ink-900: #0b0f14;
-	--color-ink-800: #111823;
-	--color-ink-700: #1a2432;
-	--color-ink-600: #243142;
-	--color-mint-400: #3ddc97;
-	--color-mint-500: #22c785;
-	--color-mint-600: #16a06a;
+	--color-ink-950: #08110d;
+	--color-ink-900: #0d1a14;
+	--color-ink-800: #14241b;
+	--color-ink-700: #1e3327;
+	--color-ink-600: #2c4636;
+	--color-mint-400: #4ade9a;
+	--color-mint-500: #26bf80;
+	--color-mint-600: #17945f;
+	--color-gold-300: #f2cd85;
+	--color-gold-400: #e8b352;
+	--color-gold-500: #cf9838;
 	--color-amber-450: #f5b544;
+	--color-moss-200: #d7e3da;
+	--color-moss-300: #b7c9be;
+	--color-moss-400: #93a89d;
+	--color-moss-500: #6f8579;
+	--color-moss-600: #55685c;
 
 	--font-display: 'Bricolage Grotesque', 'Inter', ui-sans-serif, system-ui, sans-serif;
 	--font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
@@ -54,17 +65,35 @@
 		color-scheme: dark;
 		-webkit-tap-highlight-color: transparent;
 		scroll-behavior: smooth;
+		touch-action: manipulation;
+	}
+	/* Kill desktop rubber-band; leave pull-to-refresh alone on touch devices. */
+	@media (pointer: fine) {
+		html {
+			overscroll-behavior: none;
+		}
 	}
 	body {
 		background-color: var(--color-ink-950);
-		color: #e6edf6;
+		color: #e9f1ea;
 		font-family: var(--font-sans);
 		font-feature-settings: 'cv05' 1, 'ss03' 1;
-		/* Static ambient wash. Not animated, so it costs nothing per frame. */
+		/* Static ambient wash: green from the soil, gold from the harvest.
+		   Not animated, so it costs nothing per frame. */
 		background-image:
-			radial-gradient(60rem 40rem at 15% -10%, rgba(34, 199, 133, 0.08), transparent 60%),
-			radial-gradient(50rem 30rem at 90% 0%, rgba(61, 220, 151, 0.05), transparent 65%);
+			radial-gradient(58rem 38rem at 12% -12%, rgba(38, 191, 128, 0.1), transparent 62%),
+			radial-gradient(46rem 30rem at 92% -4%, rgba(232, 179, 82, 0.06), transparent 66%);
 		background-repeat: no-repeat;
+		background-attachment: fixed;
+	}
+
+	h1,
+	h2,
+	h3 {
+		text-wrap: balance;
+	}
+	p {
+		text-wrap: pretty;
 	}
 	h1,
 	h2,
@@ -218,14 +247,15 @@
 		font-variant-numeric: tabular-nums;
 		letter-spacing: -0.02em;
 	}
-	/* Small caps label sitting above a figure. */
+	/* Small caps label sitting above a figure. Warm gray-green, not slate:
+	   still quiet, but it clears AA against the card instead of vanishing. */
 	.label {
 		font-family: var(--font-sans);
 		font-size: 11px;
 		font-weight: 600;
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
-		color: var(--color-slate-500);
+		color: var(--color-moss-400);
 	}
 	.wordmark {
 		font-family: var(--font-display);
@@ -339,6 +369,34 @@
 	.card:hover {
 		border-color: var(--color-ink-600);
 		box-shadow: 0 18px 40px -30px rgba(0, 0, 0, 0.9);
+	}
+
+	/* Three surfaces, not one. Canvas is the page, `panel` is a card, and
+	   `recessed` is a well inside it — darker and tighter so nesting reads. */
+	.panel {
+		border: 1px solid var(--color-ink-700);
+		background-color: var(--color-ink-900);
+		border-radius: 20px;
+	}
+	.recessed {
+		border: 1px solid var(--color-ink-800);
+		background-color: color-mix(in oklab, var(--color-ink-950) 72%, #000);
+		border-radius: 12px;
+	}
+	/* Rail-thin top highlight — reads as light from above, cheap to paint. */
+	.lit {
+		position: relative;
+	}
+	.lit::before {
+		content: '';
+		position: absolute;
+		inset: 0 0 auto;
+		height: 1px;
+		background: linear-gradient(90deg, transparent, rgba(233, 241, 234, 0.13), transparent);
+		pointer-events: none;
+	}
+	.tabular {
+		font-variant-numeric: tabular-nums;
 	}
 }
 

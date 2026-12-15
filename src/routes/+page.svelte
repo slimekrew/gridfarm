@@ -4,19 +4,17 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import Brand from '#lib/components/Brand.svelte';
 	import FarmArt from '#lib/components/FarmArt.svelte';
+	import FarmerArt from '#lib/components/FarmerArt.svelte';
+	import PlotStages from '#lib/components/PlotStages.svelte';
 
 	let { data }: { data: PageData } = $props();
 
-	const tierIcon: Record<string, 'sprout' | 'leaf' | 'layers' | 'sparkles'> = {
-		t1: 'sprout',
-		t2: 'leaf',
-		t3: 'layers',
-		t4: 'sparkles'
-	};
+	/** Each tier is a growth stage — seed, sprout, leafy, harvest. */
+	const stage: Record<string, 1 | 2 | 3 | 4> = { t1: 1, t2: 2, t3: 3, t4: 4 };
 
 	const steps = [
-		{ icon: 'wallet' as const, title: 'Top up', body: 'Fund your credit from ₱200.' },
-		{ icon: 'sprout' as const, title: 'Plant', body: 'Pick a tier. It pays every 24 hours.' },
+		{ icon: 'bank' as const, title: 'Top up', body: 'Fund your credit from ₱200.' },
+		{ icon: 'plant' as const, title: 'Plant', body: 'Pick a tier. It pays every 24 hours.' },
 		{ icon: 'send' as const, title: 'Cash out', body: 'From ₱100 to your GCash.' }
 	];
 </script>
@@ -44,7 +42,7 @@
 			{:else}
 				<a
 					href="/login"
-					class="pressable rounded-lg px-3 py-2 text-slate-300 hover:text-white"
+					class="pressable rounded-lg px-3 py-2 text-moss-300 hover:text-white"
 				>
 					Log in
 				</a>
@@ -74,10 +72,10 @@
 					<span class="text-mint-400">Get paid daily.</span>
 				</h1>
 
-				<p class="enter mt-5 max-w-lg text-lg leading-relaxed text-slate-400" style="--d:120ms">
-					Start at <span class="num font-medium text-slate-200">{money(200)}</span>. It pays
-					<span class="num font-medium text-slate-200">{money(50)}</span> every 24 hours — cash out to GCash from
-					<span class="num font-medium text-slate-200">{money(data.withdraw.min)}</span>.
+				<p class="enter mt-5 max-w-lg text-lg leading-relaxed text-moss-400" style="--d:120ms">
+					Start at <span class="num font-medium text-moss-200">{money(200)}</span>. It pays
+					<span class="num font-medium text-moss-200">{money(50)}</span> every 24 hours — cash out to GCash from
+					<span class="num font-medium text-moss-200">{money(data.withdraw.min)}</span>.
 				</p>
 
 				<div class="enter mt-7 flex flex-wrap items-center gap-3" style="--d:180ms">
@@ -90,7 +88,7 @@
 					</a>
 					<a
 						href="#ladder"
-						class="pressable inline-flex items-center gap-2 rounded-xl border border-ink-600 px-6 py-3 text-base font-semibold text-slate-200 hover:bg-ink-800"
+						class="pressable inline-flex items-center gap-2 rounded-xl border border-ink-600 px-6 py-3 text-base font-semibold text-moss-200 hover:bg-ink-800"
 					>
 						See tiers
 						<Icon name="arrow-down" size={16} />
@@ -123,13 +121,13 @@
 		<div class="mx-auto max-w-6xl px-5 py-14">
 			<div class="flex flex-wrap items-end justify-between gap-3">
 				<h2 class="text-3xl">Four tiers</h2>
-				<p class="text-sm text-slate-400">Same 24-hour clock on every one.</p>
+				<p class="text-sm text-moss-400">Same 24-hour clock on every one.</p>
 			</div>
 
 			<div class="stagger mt-7 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
 				{#each data.tiers as tier, i}
 					<div
-						class="card relative flex flex-col rounded-2xl border p-5 {i === 1
+						class="card relative flex flex-col rounded-[20px] border p-5 {i === 1
 							? 'border-mint-500/50 bg-mint-500/[0.06]'
 							: 'border-ink-700 bg-ink-900'}"
 					>
@@ -147,7 +145,7 @@
 									? 'bg-mint-500 text-ink-950'
 									: 'bg-ink-800 text-mint-400'}"
 							>
-								<Icon name={tierIcon[tier.id] ?? 'sprout'} size={16} />
+								<PlotStages stage={stage[tier.id]} size={18} toned="currentColor" />
 							</span>
 							<h3 class="text-lg leading-none">{tier.name}</h3>
 						</div>
@@ -156,15 +154,15 @@
 						<p class="num mt-1 text-sm font-medium text-mint-400">{money(tier.daily)} / day</p>
 
 						<div class="mt-4 flex items-center justify-between border-t border-ink-700 pt-3 text-xs">
-							<span class="num text-slate-500">{money(tier.total)} total</span>
-							<span class="num text-slate-500">{tier.days}d · {tier.multiple}×</span>
+							<span class="num text-moss-500">{money(tier.total)} total</span>
+							<span class="num text-moss-500">{tier.days}d · {tier.multiple}×</span>
 						</div>
 
 						<a
 							href={data.signedIn ? '/farm' : '/register'}
 							class="pressable mt-4 inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-bold {i === 1
 								? 'bg-mint-500 text-ink-950 hover:bg-mint-400'
-								: 'border border-ink-600 text-slate-200 hover:bg-ink-800'}"
+								: 'border border-ink-600 text-moss-200 hover:bg-ink-800'}"
 						>
 							Plant
 							<Icon name="arrow-right" size={14} />
@@ -176,21 +174,37 @@
 	</section>
 
 	<section class="mx-auto max-w-6xl px-5 py-14">
-		<div class="stagger grid gap-4 md:grid-cols-3">
-			{#each steps as step}
-				<div class="card rounded-2xl border border-ink-700 bg-ink-900 p-5">
-					<span class="grid h-9 w-9 place-items-center rounded-lg bg-mint-500/10 text-mint-400">
-						<Icon name={step.icon} size={18} />
-					</span>
-					<h3 class="mt-3 text-lg">{step.title}</h3>
-					<p class="mt-1 text-sm text-slate-400">{step.body}</p>
-				</div>
-			{/each}
+		<div class="grid items-center gap-8 lg:grid-cols-[0.85fr_1.15fr]">
+			<div class="enter order-2 lg:order-1">
+				<FarmerArt class="w-full max-w-sm mx-auto" />
+			</div>
+
+			<div class="order-1 lg:order-2">
+				<h2 class="text-2xl sm:text-3xl">Three steps, then it runs</h2>
+				<ol class="mt-5 space-y-0">
+					{#each steps as step, i}
+						<li class="flex gap-3">
+							<span class="flex flex-col items-center">
+								<span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-mint-500/10 text-mint-400">
+									<Icon name={step.icon} size={17} />
+								</span>
+								{#if i < steps.length - 1}
+									<span class="my-1 w-px flex-1 bg-ink-700"></span>
+								{/if}
+							</span>
+							<div class="min-w-0 pb-5">
+								<h3 class="text-base leading-none">{step.title}</h3>
+								<p class="mt-1.5 text-sm text-moss-400">{step.body}</p>
+							</div>
+						</li>
+					{/each}
+				</ol>
+			</div>
 		</div>
 
 		<a
 			href="/register"
-			class="pressable enter mt-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-mint-500/30 bg-mint-500/[0.06] p-5 hover:border-mint-500/60"
+			class="pressable enter mt-4 flex flex-wrap items-center justify-between gap-4 rounded-[20px] border border-mint-500/30 bg-mint-500/[0.06] p-5 hover:border-mint-500/60"
 		>
 			<div class="flex items-center gap-3">
 				<span class="grid h-9 w-9 place-items-center rounded-lg bg-mint-500 text-ink-950">
@@ -198,7 +212,7 @@
 				</span>
 				<div>
 					<p class="font-semibold">Invite and earn {data.referral}</p>
-					<p class="text-sm text-slate-400">Every farm your friends buy pays you a cut.</p>
+					<p class="text-sm text-moss-400">Every farm your friends buy pays you a cut.</p>
 				</div>
 			</div>
 			<Icon name="arrow-right" size={18} class="text-mint-400" />
@@ -207,7 +221,7 @@
 
 	<footer class="border-t border-ink-800">
 		<div
-			class="mx-auto flex max-w-6xl flex-col gap-3 px-5 py-8 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between"
+			class="mx-auto flex max-w-6xl flex-col gap-3 px-5 py-8 text-xs text-moss-500 sm:flex-row sm:items-center sm:justify-between"
 		>
 			<Brand size="sm" />
 			<p class="num">Fixed daily output per tier. Totals shown over the full term.</p>

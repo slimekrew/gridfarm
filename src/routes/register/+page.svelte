@@ -21,16 +21,16 @@
 		<Brand size="md" />
 	</div>
 
-	<div class="enter rounded-2xl border border-mint-500/30 bg-mint-500/[0.06] px-4 py-3" style="--d:40ms">
+	<div class="enter rounded-[20px] border border-mint-500/30 bg-mint-500/[0.06] px-4 py-3" style="--d:40ms">
 		<p class="flex items-center gap-2 text-sm font-semibold text-mint-400">
 			<Icon name="gift" size={15} />
 			{money(SIGNUP_BONUS)} cash, straight away
 		</p>
-		<p class="mt-0.5 text-sm text-slate-400">Credited on signup. No stages, no conditions.</p>
+		<p class="mt-0.5 text-sm text-moss-400">Credited on signup. No stages, no conditions.</p>
 	</div>
 
 	<h1 class="enter mt-6 text-3xl" style="--d:80ms">Create your account</h1>
-	<p class="enter-fade mt-1 text-sm text-slate-400">One number, one account.</p>
+	<p class="enter-fade mt-1 text-sm text-moss-400">One number, one account.</p>
 
 	{#if form?.error}
 		<div
@@ -42,9 +42,9 @@
 	{/if}
 
 	{#if data.ref}
-		<p class="enter-fade mt-4 flex items-center gap-1.5 text-xs text-slate-500">
+		<p class="enter-fade mt-4 flex items-center gap-1.5 text-xs text-moss-500">
 			<Icon name="users" size={12} />
-			Invited with code <span class="num text-slate-300">{data.ref}</span>
+			Invited with code <span class="num text-moss-300">{data.ref}</span>
 		</p>
 	{/if}
 
@@ -52,8 +52,8 @@
 		<input type="hidden" name="ref" value={data.ref} />
 
 		<label class="block">
-			<span class="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-slate-300">
-				<Icon name="user" size={14} class="text-slate-500" />
+			<span class="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-moss-300">
+				<Icon name="user" size={14} class="text-moss-500" />
 				Email
 			</span>
 			<input
@@ -61,6 +61,7 @@
 				type="email"
 				required
 				autocomplete="email"
+				spellcheck="false"
 				value={lastEmail}
 				class="w-full rounded-xl border border-ink-600 bg-ink-900 px-4 py-3 text-base outline-none transition focus:border-mint-500"
 				placeholder="you@email.com"
@@ -68,8 +69,8 @@
 		</label>
 
 		<label class="block">
-			<span class="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-slate-300">
-				<Icon name="phone" size={14} class="text-slate-500" />
+			<span class="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-moss-300">
+				<Icon name="phone" size={14} class="text-moss-500" />
 				Mobile number
 			</span>
 			<input
@@ -81,12 +82,12 @@
 				class="w-full rounded-xl border border-ink-600 bg-ink-900 px-4 py-3 text-base tracking-wide outline-none transition focus:border-mint-500"
 				placeholder="09171234567"
 			/>
-			<span class="mt-1.5 block text-xs text-slate-500">PH numbers only. Used for payouts.</span>
+			<span class="mt-1.5 block text-xs text-moss-500">PH numbers only. Used for payouts.</span>
 		</label>
 
 		<label class="block">
-			<span class="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-slate-300">
-				<Icon name="lock" size={14} class="text-slate-500" />
+			<span class="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-moss-300">
+				<Icon name="lock" size={14} class="text-moss-500" />
 				Password
 			</span>
 			<input
@@ -109,7 +110,7 @@
 		</button>
 	</form>
 
-	<p class="mt-6 text-center text-sm text-slate-400">
+	<p class="mt-6 text-center text-sm text-moss-400">
 		Already have one? <a href="/login" class="font-semibold text-mint-400 hover:underline">Log in</a>
 	</p>
 </div>
