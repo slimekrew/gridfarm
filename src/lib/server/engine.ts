@@ -1,19 +1,33 @@
 /**
  * The money engine.
  *
+ * Two buckets, one direction each:
+ *   `available` (shown as "Credit")  — top-up money. Buys farms. Never withdrawable.
+ *   `earned`    (shown as "Earned")  — farm income + referral commission. Withdrawable.
+ *
  * Invariants:
  *  - `accounts` is the truth; `ledger` is the audit trail written beside it.
  *  - Every mutation that could go negative is a guarded UPDATE whose WHERE clause
  *    re-asserts the precondition, then checked via `meta.changes`.
- *  - Settlement runs once per day key; `runs` makes a replayed tick a no-op.
- *  - Earnings accrue into `pending`, then move to `available` on the next tick.
- *    That T+1 lag is what makes day two the first cashable day for every tier.
+ *  - A farm pays its first credit 24h after purchase, then once per 24h window.
+ *    `next_payout_at` carries the clock, so a missed sweep is caught up, never
+ *    double-paid: the farm row is claimed under `days_credited = ?` before cash moves.
+ *  - Referral commission is 10% of any tier price, credited to the inviter's earned
+ *    balance at the moment the invited account buys.
  */
 
 import type { DB } from './db';
 import { all, first, guardedUpdate, newId, recordLedger, run } from './db';
-import { dayKey, daysBetween, addDays } from '#lib/format';
-import { TIER_BY_ID, WITHDRAW, feeFor, netOf, type TierId } from '#lib/config';
+import { dayKey, addDays } from '#lib/format';
+import {
+	PAYOUT_INTERVAL_MS,
+	REFERRAL,
+	TIER_BY_ID,
+	WITHDRAW,
+	feeFor,
+	netOf,
+	type TierId
+} from '#lib/config';
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -27,6 +41,8 @@ interface FarmRow {
 	started_day: string;
 	expires_day: string;
 	days_credited: number;
+	next_payout_at: number | null;
+	last_payout_at: number | null;
 	status: string;
 }
 
@@ -40,6 +56,7 @@ export interface FarmView {
 	day: number;
 	startedDay: string;
 	expiresDay: string;
+	nextPayoutAt: number | null;
 	status: string;
 }
 
@@ -54,6 +71,7 @@ function toFarmView(row: FarmRow): FarmView {
 		day: Math.min(row.days, row.days_credited + 1),
 		startedDay: row.started_day,
 		expiresDay: row.expires_day,
+		nextPayoutAt: row.next_payout_at,
 		status: row.status
 	};
 }
@@ -78,8 +96,85 @@ export async function activeSlotCounts(db: DB, userId: string): Promise<Record<s
 	return counts;
 }
 
-/** Simulated top-up. A real build swaps this for a payment-provider webhook. */
-export async function deposit(db: DB, userId: string, amount: number): Promise<Result<{ available: number }>> {
+export interface AccrualSummary {
+	farms: number;
+	credited: number;
+	expired: number;
+}
+
+/**
+ * Pays every farm whose 24h window has opened.
+ *
+ * The farm row is claimed first under its observed `days_credited`; only when that
+ * guarded UPDATE matches does the balance move. A cron sweep racing a page load
+ * therefore loses cleanly instead of paying twice.
+ */
+export async function accrueFarms(db: DB, userId?: string): Promise<AccrualSummary> {
+	const now = Date.now();
+	const base = `SELECT * FROM farms
+		WHERE status = 'ACTIVE' AND next_payout_at IS NOT NULL AND next_payout_at <= ?`;
+	const rows = userId
+		? await all<FarmRow>(db, `${base} AND user_id = ? ORDER BY next_payout_at LIMIT 40`, now, userId)
+		: await all<FarmRow>(db, `${base} ORDER BY next_payout_at LIMIT 500`, now);
+
+	const summary: AccrualSummary = { farms: 0, credited: 0, expired: 0 };
+
+	for (const farm of rows) {
+		const remaining = farm.days - farm.days_credited;
+		if (remaining <= 0) {
+			await run(db, `UPDATE farms SET status = 'EXPIRED' WHERE id = ? AND status = 'ACTIVE'`, farm.id);
+			summary.expired += 1;
+			continue;
+		}
+
+		// A gap of several days is credited once per missed window, capped at the
+		// remaining term so an outage can never overpay a farm.
+		const missed = Math.floor((now - (farm.next_payout_at ?? now)) / PAYOUT_INTERVAL_MS) + 1;
+		const windows = Math.min(remaining, Math.max(1, missed));
+		const amount = windows * farm.daily;
+		const nextAt = (farm.next_payout_at ?? now) + windows * PAYOUT_INTERVAL_MS;
+		const done = farm.days_credited + windows >= farm.days;
+
+		const claimed = await guardedUpdate(
+			db,
+			`UPDATE farms
+			 SET days_credited = days_credited + ?, next_payout_at = ?, last_payout_at = ?, status = ?
+			 WHERE id = ? AND status = 'ACTIVE' AND days_credited = ?`,
+			windows,
+			nextAt,
+			now,
+			done ? 'EXPIRED' : 'ACTIVE',
+			farm.id,
+			farm.days_credited
+		);
+		if (!claimed) continue;
+
+		await db.batch([
+			db
+				.prepare(
+					`UPDATE accounts
+					 SET earned = earned + ?, lifetime_earned = lifetime_earned + ?
+					 WHERE user_id = ?`
+				)
+				.bind(amount, amount, farm.user_id),
+			db
+				.prepare(
+					`INSERT INTO ledger (id, user_id, kind, amount, ref, note, created_at)
+					 VALUES (?, ?, 'EARN', ?, ?, ?, ?)`
+				)
+				.bind(newId('led'), farm.user_id, amount, farm.id, `${windows} day payout`, now)
+		]);
+
+		summary.farms += 1;
+		summary.credited += amount;
+		if (done) summary.expired += 1;
+	}
+
+	return summary;
+}
+
+/** Adds top-up credit. Buys farms; never becomes withdrawable on its own. */
+export async function deposit(db: DB, userId: string, amount: number): Promise<Result<{ credit: number }>> {
 	if (!Number.isInteger(amount) || amount <= 0) return { ok: false, error: 'Enter a whole peso amount.' };
 	if (amount > 200_000) return { ok: false, error: 'Single top-up is capped at ₱200,000.' };
 
@@ -100,14 +195,21 @@ export async function deposit(db: DB, userId: string, amount: number): Promise<R
 	]);
 
 	const account = await first<{ available: number }>(db, 'SELECT available FROM accounts WHERE user_id = ?', userId);
-	return { ok: true, data: { available: account?.available ?? 0 } };
+	return { ok: true, data: { credit: account?.available ?? 0 } };
 }
 
-export async function purchase(
-	db: DB,
-	userId: string,
-	tierId: string
-): Promise<Result<{ farms: number; upgradeCreditUsed: number }>> {
+export interface PurchaseResult {
+	farms: number;
+	fromCredit: number;
+	fromEarned: number;
+	referralPaid: number;
+}
+
+/**
+ * Buys one farm. Credit is spent first, then earned balance — so a user who has
+ * already paid out can reinvest without topping up again.
+ */
+export async function purchase(db: DB, userId: string, tierId: string): Promise<Result<PurchaseResult>> {
 	const tier = TIER_BY_ID[tierId as TierId];
 	if (!tier) return { ok: false, error: 'Unknown tier.' };
 
@@ -115,119 +217,163 @@ export async function purchase(
 	const used = counts[tier.id] ?? 0;
 	if (used >= tier.slots) return { ok: false, error: `All ${tier.slots} ${tier.name} slots are full.` };
 
-	const account = await first<{ available: number; upgrade_credit: number }>(
+	const account = await first<{ available: number; earned: number }>(
 		db,
-		'SELECT available, upgrade_credit FROM accounts WHERE user_id = ?',
+		'SELECT available, earned FROM accounts WHERE user_id = ?',
 		userId
 	);
 	if (!account) return { ok: false, error: 'Account not found.' };
 
-	// Upgrade credit only ever discounts a purchase. It never becomes cash.
-	const creditUsed = tier.id === 't2' ? Math.min(account.upgrade_credit, 25) : 0;
-	const charge = tier.price - creditUsed;
-	if (account.available < charge) {
-		return { ok: false, error: `You need ${charge - account.available} more in balance for this farm.` };
+	const fromCredit = Math.min(account.available, tier.price);
+	const fromEarned = tier.price - fromCredit;
+	if (account.earned < fromEarned) {
+		const short = fromEarned - account.earned;
+		return { ok: false, error: `You need ₱${short} more to plant this farm. Top up first.` };
 	}
 
 	const today = dayKey();
 	const now = Date.now();
 	const farmId = newId('frm');
+	const firstPayout = now + PAYOUT_INTERVAL_MS;
 
 	const statements = [
 		db
 			.prepare(
 				`UPDATE accounts
-				 SET available = available - ?, upgrade_credit = upgrade_credit - ?
-				 WHERE user_id = ? AND available >= ? AND upgrade_credit >= ?`
+				 SET available = available - ?, earned = earned - ?
+				 WHERE user_id = ? AND available >= ? AND earned >= ?`
 			)
-			.bind(charge, creditUsed, userId, charge, creditUsed),
+			.bind(fromCredit, fromEarned, userId, fromCredit, fromEarned),
 		db
 			.prepare(
-				`INSERT INTO farms (id, user_id, tier, price, daily, days, started_day, expires_day, days_credited, status)
-				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 'ACTIVE')`
+				`INSERT INTO farms (id, user_id, tier, price, daily, days, started_day, expires_day,
+				                    days_credited, next_payout_at, status)
+				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'ACTIVE')`
 			)
-			.bind(farmId, userId, tier.id, tier.price, tier.daily, tier.days, today, addDays(today, tier.days)),
+			.bind(farmId, userId, tier.id, tier.price, tier.daily, tier.days, today, addDays(today, tier.days), firstPayout),
 		db
 			.prepare(
 				`INSERT INTO ledger (id, user_id, kind, amount, ref, note, created_at)
 				 VALUES (?, ?, 'PURCHASE', ?, ?, ?, ?)`
 			)
-			.bind(newId('led'), userId, -charge, farmId, `${tier.name} farm`, now)
+			.bind(newId('led'), userId, -tier.price, farmId, `${tier.name} farm`, now)
 	];
 
-	if (creditUsed > 0) {
-		statements.push(
-			db
-				.prepare(
-					`INSERT INTO ledger (id, user_id, kind, amount, ref, note, created_at)
-					 VALUES (?, ?, 'UPGRADE_CREDIT', ?, ?, 'Upgrade credit applied', ?)`
-				)
-				.bind(newId('led'), userId, -creditUsed, farmId, now)
-		);
-	}
-
 	const results = await db.batch(statements);
-	// The guarded UPDATE is statement 0; anything else means the balance moved under us.
+	// The guarded UPDATE is statement 0; anything else means a balance moved under us.
 	if ((results[0].meta?.changes ?? 0) !== 1) {
 		return { ok: false, error: 'Balance changed while buying. Try again.' };
 	}
 
-	await evaluateBonuses(db, userId);
+	const referralPaid = await payReferral(db, userId, tier.id, tier.price, now);
+
 	const farms = await first<{ n: number }>(
 		db,
 		`SELECT COUNT(*) AS n FROM farms WHERE user_id = ? AND status = 'ACTIVE' AND tier = ?`,
 		userId,
 		tier.id
 	);
-	return { ok: true, data: { farms: farms?.n ?? 0, upgradeCreditUsed: creditUsed } };
+
+	return {
+		ok: true,
+		data: { farms: farms?.n ?? 0, fromCredit, fromEarned, referralPaid }
+	};
+}
+
+/** 10% of the tier price, straight into the inviter's earned balance. */
+async function payReferral(
+	db: DB,
+	buyerId: string,
+	tierId: string,
+	price: number,
+	now: number
+): Promise<number> {
+	const buyer = await first<{ referred_by: string | null }>(db, 'SELECT referred_by FROM users WHERE id = ?', buyerId);
+	const inviter = buyer?.referred_by;
+	if (!inviter || inviter === buyerId) return 0;
+
+	const amount = Math.floor(price * REFERRAL.rate);
+	if (amount <= 0) return 0;
+
+	await db.batch([
+		db
+			.prepare(
+				`INSERT INTO commissions (id, inviter_id, buyer_id, tier, base, rate, amount, created_at)
+				 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+			)
+			.bind(newId('com'), inviter, buyerId, tierId, price, Math.round(REFERRAL.rate * 100), amount, now),
+		db.prepare('UPDATE accounts SET earned = earned + ? WHERE user_id = ?').bind(amount, inviter),
+		db
+			.prepare('UPDATE users SET referral_earned = referral_earned + ? WHERE id = ?')
+			.bind(amount, inviter),
+		db
+			.prepare(
+				`INSERT INTO ledger (id, user_id, kind, amount, ref, note, created_at)
+				 VALUES (?, ?, 'REFERRAL', ?, ?, 'Referral commission', ?)`
+			)
+			.bind(newId('led'), inviter, amount, `buyer:${buyerId}`, now)
+	]);
+
+	return amount;
 }
 
 export interface WithdrawState {
-	pending: { id: string; amount: number; net: number; status: string; createdAt: number } | null;
+	/** An order that is still open — requested or processing. */
+	open: { id: string; amount: number; net: number; status: string; createdAt: number } | null;
 	lastAt: number | null;
 	nextEligibleAt: number | null;
+	hasFarm: boolean;
 	canRequest: boolean;
 	reason: string | null;
 }
 
 export async function withdrawState(db: DB, userId: string): Promise<WithdrawState> {
-	const pending = await first<{ id: string; amount: number; net: number; status: string; created_at: number }>(
-		db,
-		`SELECT id, amount, net, status, created_at FROM withdrawals
-		 WHERE user_id = ? AND status IN ('REQUESTED', 'PROCESSING')
-		 ORDER BY created_at DESC LIMIT 1`,
-		userId
-	);
-	const last = await first<{ created_at: number }>(
-		db,
-		'SELECT created_at FROM withdrawals WHERE user_id = ? ORDER BY created_at DESC LIMIT 1',
-		userId
-	);
+	const [openOrder, last, farmCount] = await Promise.all([
+		first<{ id: string; amount: number; net: number; status: string; created_at: number }>(
+			db,
+			`SELECT id, amount, net, status, created_at FROM withdrawals
+			 WHERE user_id = ? AND status IN ('REQUESTED', 'PROCESSING')
+			 ORDER BY created_at DESC LIMIT 1`,
+			userId
+		),
+		first<{ created_at: number }>(
+			db,
+			'SELECT created_at FROM withdrawals WHERE user_id = ? ORDER BY created_at DESC LIMIT 1',
+			userId
+		),
+		first<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM farms WHERE user_id = ?', userId)
+	]);
 
+	const hasFarm = (farmCount?.n ?? 0) > 0;
 	const lastAt = last?.created_at ?? null;
 	const nextEligibleAt = lastAt ? lastAt + WITHDRAW.cooldownHours * 3_600_000 : null;
 
 	let reason: string | null = null;
-	if (pending) reason = 'You already have a payout in flight.';
-	else if (nextEligibleAt && Date.now() < nextEligibleAt) reason = 'Next payout opens in less than 48 hours.';
+	if (!hasFarm) reason = 'Plant at least one farm before cashing out.';
+	else if (openOrder) reason = 'You already have a payout open.';
+	else if (nextEligibleAt && Date.now() < nextEligibleAt) {
+		reason = `Next payout opens in ${Math.ceil((nextEligibleAt - Date.now()) / 3_600_000)}h.`;
+	}
 
 	return {
-		pending: pending
+		open: openOrder
 			? {
-					id: pending.id,
-					amount: pending.amount,
-					net: pending.net,
-					status: pending.status,
-					createdAt: pending.created_at
+					id: openOrder.id,
+					amount: openOrder.amount,
+					net: openOrder.net,
+					status: openOrder.status,
+					createdAt: openOrder.created_at
 				}
 			: null,
 		lastAt,
 		nextEligibleAt,
+		hasFarm,
 		canRequest: reason === null,
 		reason
 	};
 }
 
+/** Withdrawals come out of `earned` only — top-up credit is not cashable. */
 export async function requestWithdrawal(
 	db: DB,
 	userId: string,
@@ -246,17 +392,17 @@ export async function requestWithdrawal(
 	const id = newId('wdr');
 	const now = Date.now();
 
-	// Hold, not debit. The amount leaves `available` immediately so it cannot be
+	// Hold, not debit. The amount leaves `earned` immediately so it cannot be
 	// requested twice, and sits in `held` until an admin sends or rejects it.
 	const held = await guardedUpdate(
 		db,
-		'UPDATE accounts SET available = available - ?, held = held + ? WHERE user_id = ? AND available >= ?',
+		'UPDATE accounts SET earned = earned - ?, held = held + ? WHERE user_id = ? AND earned >= ?',
 		amount,
 		amount,
 		userId,
 		amount
 	);
-	if (!held) return { ok: false, error: 'Not enough available balance.' };
+	if (!held) return { ok: false, error: 'Not enough earned balance.' };
 
 	try {
 		await run(
@@ -275,7 +421,7 @@ export async function requestWithdrawal(
 		await recordLedger(db, userId, 'WITHDRAW_HOLD', -amount, id, 'Payout requested');
 	} catch {
 		// Release the hold so a failed insert cannot strand the funds.
-		await run(db, 'UPDATE accounts SET available = available + ?, held = held - ? WHERE user_id = ?', amount, amount, userId);
+		await run(db, 'UPDATE accounts SET earned = earned + ?, held = held - ? WHERE user_id = ?', amount, amount, userId);
 		return { ok: false, error: 'Could not create the payout. Try again.' };
 	}
 
@@ -300,7 +446,7 @@ export async function cancelWithdrawal(db: DB, userId: string, id: string): Prom
 	);
 	if (!updated) return { ok: false, error: 'That payout already moved.' };
 
-	await run(db, 'UPDATE accounts SET available = available + ?, held = held - ? WHERE user_id = ?', row.amount, row.amount, userId);
+	await run(db, 'UPDATE accounts SET earned = earned + ?, held = held - ? WHERE user_id = ?', row.amount, row.amount, userId);
 	await recordLedger(db, userId, 'WITHDRAW_RELEASE', row.amount, id, 'Payout cancelled');
 	return { ok: true, data: null };
 }
@@ -352,7 +498,6 @@ export async function adminAdvance(
 			row.user_id
 		);
 		await recordLedger(db, row.user_id, 'WITHDRAW_SENT', -row.net, id, 'Payout sent');
-		await evaluateBonuses(db, row.user_id);
 		return { ok: true, data: { status: 'SENT' } };
 	}
 
@@ -369,195 +514,35 @@ export async function adminAdvance(
 	);
 	if (!ok) return { ok: false, error: 'State changed.' };
 
-	await run(db, 'UPDATE accounts SET available = available + ?, held = held - ? WHERE user_id = ?', row.amount, row.amount, row.user_id);
+	await run(db, 'UPDATE accounts SET earned = earned + ?, held = held - ? WHERE user_id = ?', row.amount, row.amount, row.user_id);
 	await recordLedger(db, row.user_id, 'WITHDRAW_RELEASE', row.amount, id, 'Payout rejected — funds returned');
 	return { ok: true, data: { status: 'REJECTED' } };
 }
 
-/**
- * Unlocks bonus stages that have been earned.
- * Stage 2: purchase of Grower or above → cash; a Sprout purchase → spend-only credit.
- * Stage 3: first payout marked SENT. Stage 4: seven distinct active days.
- */
-export async function evaluateBonuses(db: DB, userId: string): Promise<void> {
-	const rows = await all<{ stage: number; status: string }>(
-		db,
-		'SELECT stage, status FROM bonuses WHERE user_id = ?',
-		userId
-	);
-	const locked = new Set(rows.filter((r) => r.status === 'LOCKED').map((r) => r.stage));
-	if (locked.size === 0) return;
-
-	const now = Date.now();
-
-	if (locked.has(2)) {
-		const buy = await first<{ tier: string }>(
-			db,
-			`SELECT tier FROM farms WHERE user_id = ? ORDER BY rowid LIMIT 1`,
-			userId
-		);
-		if (buy) {
-			const qualifies = buy.tier === 't2' || buy.tier === 't3' || buy.tier === 't4';
-			if (qualifies) {
-				await unlockCash(db, userId, 2, BONUS_STAGE_AMOUNT, now);
-			} else {
-				await unlockCredit(db, userId, 2, BONUS_STAGE_AMOUNT, now);
-			}
-		}
-	}
-
-	if (locked.has(3)) {
-		const sent = await first<{ id: string }>(
-			db,
-			`SELECT id FROM withdrawals WHERE user_id = ? AND status = 'SENT' LIMIT 1`,
-			userId
-		);
-		if (sent) await unlockCash(db, userId, 3, BONUS_STAGE_AMOUNT, now);
-	}
-
-	if (locked.has(4)) {
-		const user = await first<{ active_days: number }>(db, 'SELECT active_days FROM users WHERE id = ?', userId);
-		if ((user?.active_days ?? 0) >= 7) await unlockCash(db, userId, 4, BONUS_STAGE_AMOUNT, now);
-	}
-}
-
-const BONUS_STAGE_AMOUNT = 25;
-
-async function unlockCash(db: DB, userId: string, stage: number, amount: number, now: number): Promise<void> {
-	const ok = await guardedUpdate(
-		db,
-		`UPDATE bonuses SET status = 'UNLOCKED', kind = 'CASH', unlocked_at = ?
-		 WHERE user_id = ? AND stage = ? AND status = 'LOCKED'`,
-		now,
-		userId,
-		stage
-	);
-	if (!ok) return;
-	await run(db, 'UPDATE accounts SET available = available + ? WHERE user_id = ?', amount, userId);
-	await recordLedger(db, userId, 'BONUS', amount, `bonus:${stage}`, 'Welcome bonus unlocked');
-}
-
-/** Sprout buyers get the same ₱25 as spend-only credit, never as cash. */
-async function unlockCredit(db: DB, userId: string, stage: number, amount: number, now: number): Promise<void> {
-	const ok = await guardedUpdate(
-		db,
-		`UPDATE bonuses SET status = 'UNLOCKED', kind = 'CREDIT', unlocked_at = ?
-		 WHERE user_id = ? AND stage = ? AND status = 'LOCKED'`,
-		now,
-		userId,
-		stage
-	);
-	if (!ok) return;
-	await run(db, 'UPDATE accounts SET upgrade_credit = upgrade_credit + ? WHERE user_id = ?', amount, userId);
-	await recordLedger(db, userId, 'UPGRADE_CREDIT', amount, `bonus:${stage}`, 'Upgrade credit unlocked');
-}
-
 export interface SettleSummary {
 	day: string;
-	settled: number;
-	settledTotal: number;
-	accruedUserDays: number;
-	accruedTotal: number;
+	farms: number;
+	credited: number;
 	expired: number;
-	skipped: boolean;
 }
 
 /**
- * The daily tick, safe to replay.
- * 1. Move yesterday's `pending` into `available`.
- * 2. Credit every farm for the days it has actually been alive.
- * A second call on the same day key is a no-op.
+ * Global sweep. Idempotent by construction: each farm is claimed under its own
+ * `days_credited`, so overlapping sweeps cannot double-pay.
  */
-export async function runDailyTick(db: DB, force = false): Promise<SettleSummary> {
-	const today = dayKey();
-	const summary: SettleSummary = {
-		day: today,
-		settled: 0,
-		settledTotal: 0,
-		accruedUserDays: 0,
-		accruedTotal: 0,
-		expired: 0,
-		skipped: false
-	};
+export async function runDailyTick(db: DB): Promise<SettleSummary> {
+	const summary = await accrueFarms(db);
 
-	const already = await first<{ id: string }>(
+	// A farm whose term is over should not linger as ACTIVE even if its clock
+	// stopped ticking. The guarded claim above handles the normal path; this
+	// catches rows left behind by an interrupted run.
+	await run(
 		db,
-		"SELECT id FROM runs WHERE day = ? AND kind = 'TICK' LIMIT 1",
-		today
+		`UPDATE farms SET status = 'EXPIRED'
+		 WHERE status = 'ACTIVE' AND days_credited >= days`
 	);
-	if (already && !force) {
-		summary.skipped = true;
-		return summary;
-	}
 
-	// Claim the tick before doing work. UNIQUE(day, kind) makes the claim atomic.
-	if (!already) {
-		try {
-			await run(
-				db,
-				"INSERT INTO runs (id, day, kind, created_at) VALUES (?, ?, 'TICK', ?)",
-				newId('run'),
-				today,
-				Date.now()
-			);
-		} catch {
-			summary.skipped = true;
-			return summary;
-		}
-	}
-
-	// 1. Settlement: everything that accrued before today becomes spendable.
-	const settleRows = await all<{ user_id: string; pending: number }>(
-		db,
-		'SELECT user_id, pending FROM accounts WHERE pending > 0'
-	);
-	for (const row of settleRows) {
-		const moved = await guardedUpdate(
-			db,
-			'UPDATE accounts SET available = available + pending, pending = 0 WHERE user_id = ? AND pending > 0',
-			row.user_id
-		);
-		if (moved) {
-			summary.settled += 1;
-			summary.settledTotal += row.pending;
-		}
-	}
-
-	// 2. Accrual: every live farm pays for each day since it started, once.
-	const farms = await all<FarmRow>(db, `SELECT * FROM farms WHERE status = 'ACTIVE'`);
-	for (const farm of farms) {
-		const elapsed = Math.min(farm.days, Math.max(0, daysBetween(farm.started_day, today)));
-		const owed = elapsed - farm.days_credited;
-		if (owed <= 0) continue;
-
-		const amount = owed * farm.daily;
-		const credited = farm.days_credited + owed >= farm.days;
-		if (credited) summary.expired += 1;
-
-		await db.batch([
-			db
-				.prepare(
-					`UPDATE farms SET days_credited = days_credited + ?, status = ? WHERE id = ? AND days_credited = ?`
-				)
-				.bind(owed, credited ? 'EXPIRED' : 'ACTIVE', farm.id, farm.days_credited),
-			db
-				.prepare(
-					'UPDATE accounts SET pending = pending + ?, lifetime_earned = lifetime_earned + ? WHERE user_id = ?'
-				)
-				.bind(amount, amount, farm.user_id),
-			db
-				.prepare(
-					`INSERT INTO ledger (id, user_id, kind, amount, ref, note, created_at)
-					 VALUES (?, ?, 'ACCRUAL', ?, ?, ?, ?)`
-				)
-				.bind(newId('led'), farm.user_id, amount, farm.id, `${owed} day(s) accrued`, Date.now())
-		]);
-
-		summary.accruedUserDays += 1;
-		summary.accruedTotal += amount;
-	}
-
-	return summary;
+	return { day: dayKey(), farms: summary.farms, credited: summary.credited, expired: summary.expired };
 }
 
 export interface QueueRow {
@@ -631,7 +616,7 @@ export interface LedgerRow {
 	createdAt: number;
 }
 
-export async function recentLedger(db: DB, userId: string, limit = 25): Promise<LedgerRow[]> {
+export async function recentLedger(db: DB, userId: string, limit = 12): Promise<LedgerRow[]> {
 	return all<LedgerRow>(
 		db,
 		`SELECT kind, amount, note, created_at AS createdAt
@@ -639,4 +624,36 @@ export async function recentLedger(db: DB, userId: string, limit = 25): Promise<
 		userId,
 		limit
 	);
+}
+
+export interface ReferralStats {
+	invitees: Array<{ email: string; joinedAt: number; bought: number; commission: number }>;
+	invited: number;
+	active: number;
+	earned: number;
+}
+
+export async function referralStats(db: DB, userId: string): Promise<ReferralStats> {
+	const invitees = await all<{ email: string; created_at: number; bought: number; commission: number }>(
+		db,
+		`SELECT u.email, u.created_at,
+		        COALESCE((SELECT SUM(f.price) FROM farms f WHERE f.user_id = u.id), 0) AS bought,
+		        COALESCE((SELECT SUM(c.amount) FROM commissions c WHERE c.buyer_id = u.id AND c.inviter_id = ?), 0) AS commission
+		 FROM users u WHERE u.referred_by = ?
+		 ORDER BY u.created_at DESC LIMIT 50`,
+		userId,
+		userId
+	);
+
+	return {
+		invitees: invitees.map((r) => ({
+			email: r.email,
+			joinedAt: r.created_at,
+			bought: r.bought,
+			commission: r.commission
+		})),
+		invited: invitees.length,
+		active: invitees.filter((r) => r.bought > 0).length,
+		earned: invitees.reduce((sum, r) => sum + r.commission, 0)
+	};
 }

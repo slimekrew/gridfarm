@@ -32,8 +32,7 @@ export const POST: RequestHandler = async ({ request, url }) => {
 		return json({ error: 'unauthorized' }, { status: 401 });
 	}
 
-	const force = url.searchParams.get('force') === '1';
-	const summary = await runDailyTick(db, force);
+	const summary = await runDailyTick(db);
 	return json(summary);
 };
 

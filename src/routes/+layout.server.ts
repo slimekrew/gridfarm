@@ -1,11 +1,12 @@
 import type { LayoutServerLoad } from './$types';
-import { getAccount } from '#lib/server/auth';
-import { bindingsAvailable, db as getDb } from '#lib/server/bindings';
+import { bindingsAvailable } from '#lib/server/bindings';
 
+/**
+ * Root load stays deliberately thin. The authenticated shell loads the money
+ * snapshot; the marketing page only needs to know whether someone is signed in.
+ * Keeping this cheap is what makes a tab switch feel instant.
+ */
 export const load: LayoutServerLoad = async ({ locals }) => {
-	const ready = bindingsAvailable();
-	const account = locals.user && ready ? await getAccount(getDb(), locals.user.id) : null;
-
 	return {
 		user: locals.user
 			? {
@@ -16,7 +17,7 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 					activeDays: locals.user.activeDays
 				}
 			: null,
-		account,
-		bindingsReady: ready
+		bindingsReady: bindingsAvailable(),
+		signedIn: Boolean(locals.user)
 	};
 };

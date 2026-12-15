@@ -17,17 +17,28 @@
 		| 'hourglass'
 		| 'shield'
 		| 'check'
+		| 'check-circle'
 		| 'x'
 		| 'plus'
 		| 'arrow-right'
 		| 'arrow-up-right'
+		| 'arrow-down'
+		| 'chevron-right'
 		| 'logout'
 		| 'user'
+		| 'users'
 		| 'phone'
 		| 'banknote'
 		| 'lock'
 		| 'alert'
 		| 'copy'
+		| 'link'
+		| 'share'
+		| 'percent'
+		| 'send'
+		| 'inbox'
+		| 'refresh'
+		| 'zap'
 		| 'sparkles'
 		| 'layers';
 
@@ -65,6 +76,19 @@
 		lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
 		alert: '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
 		copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
+		'check-circle': '<circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/>',
+		'chevron-right': '<path d="m9 6 6 6-6 6"/>',
+		'arrow-down': '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
+		users:
+			'<circle cx="9" cy="8" r="3.4"/><path d="M2.5 21a6.5 6.5 0 0 1 13 0"/><path d="M16.5 5.2a3.4 3.4 0 0 1 0 6.6"/><path d="M18 21a6.4 6.4 0 0 0-1.6-4.2"/>',
+		link: '<path d="M9.5 14.5 14.5 9.5"/><path d="M11 6.5 12.6 5a4 4 0 0 1 5.7 5.7L16.7 12"/><path d="M13 17.5 11.4 19A4 4 0 0 1 5.7 13.3L7.3 11.7"/>',
+		share:
+			'<circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="m8.3 10.8 7.4-4"/><path d="m8.3 13.2 7.4 4"/>',
+		percent: '<path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.4"/><circle cx="17" cy="17" r="2.4"/>',
+		send: '<path d="M21 3 10.5 13.5"/><path d="M21 3l-6.5 18-3.9-7.6L3 9.5 21 3Z"/>',
+		inbox: '<path d="M3 12h4l1.5 3h7L17 12h4"/><path d="M4.6 5.6 3 12v5a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5l-1.6-6.4A2 2 0 0 0 17.5 4h-11a2 2 0 0 0-1.9 1.6Z"/>',
+		refresh: '<path d="M21 12a9 9 0 1 1-3.2-6.9"/><path d="M21 3v6h-6"/>',
+		zap: '<path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/>',
 		sparkles:
 			'<path d="m12 3 1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9Z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9Z"/>',
 		layers: '<path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/>'

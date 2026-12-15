@@ -11,16 +11,16 @@
 </svelte:head>
 
 <div class="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-5 py-10">
-	<div class="mb-8">
+	<div class="enter mb-8">
 		<Brand size="md" />
 	</div>
 
-	<h1 class="text-3xl">Welcome back</h1>
-	<p class="mt-1 text-sm text-slate-400">Pick up where your farms left off.</p>
+	<h1 class="enter text-3xl" style="--d:50ms">Welcome back</h1>
+	<p class="enter-fade mt-1 text-sm text-slate-400">Pick up where your farms left off.</p>
 
 	{#if form?.error}
 		<div
-			class="mt-5 flex items-start gap-2 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-300"
+			class="enter-pop mt-5 flex items-start gap-2 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-300"
 		>
 			<Icon name="alert" size={15} class="mt-0.5 shrink-0" />
 			<span>{form.error}</span>
@@ -38,7 +38,7 @@
 				type="email"
 				required
 				autocomplete="email"
-				class="w-full rounded-xl border border-ink-600 bg-ink-900 px-4 py-3 text-base outline-none focus:border-mint-500"
+				class="w-full rounded-xl border border-ink-600 bg-ink-900 px-4 py-3 text-base outline-none transition focus:border-mint-500"
 			/>
 		</label>
 		<label class="block">
@@ -51,12 +51,12 @@
 				type="password"
 				required
 				autocomplete="current-password"
-				class="w-full rounded-xl border border-ink-600 bg-ink-900 px-4 py-3 text-base outline-none focus:border-mint-500"
+				class="w-full rounded-xl border border-ink-600 bg-ink-900 px-4 py-3 text-base outline-none transition focus:border-mint-500"
 			/>
 		</label>
 		<button
 			type="submit"
-			class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-mint-500 px-4 py-3 text-base font-bold text-ink-950 transition hover:bg-mint-400"
+			class="pressable inline-flex w-full items-center justify-center gap-2 rounded-xl bg-mint-500 px-4 py-3 text-base font-bold text-ink-950 hover:bg-mint-400"
 		>
 			<Icon name="arrow-right" size={17} />
 			Log in

@@ -1,14 +1,6 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { getAccount } from '#lib/server/auth';
-import {
-	cancelWithdrawal,
-	deposit,
-	payoutHistory,
-	recentLedger,
-	requestWithdrawal,
-	withdrawState
-} from '#lib/server/engine';
+import { cancelWithdrawal, deposit, payoutHistory, recentLedger, requestWithdrawal, withdrawState } from '#lib/server/engine';
 import { WITHDRAW } from '#lib/config';
 import { db as getDb } from '#lib/server/bindings';
 
@@ -16,15 +8,13 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const db = getDb();
 	const userId = locals.user!.id;
 
-	const [account, state, history, ledger] = await Promise.all([
-		getAccount(db, userId),
+	const [state, history, ledger] = await Promise.all([
 		withdrawState(db, userId),
 		payoutHistory(db, userId),
 		recentLedger(db, userId)
 	]);
 
 	return {
-		account,
 		state,
 		history,
 		ledger,
@@ -68,7 +58,7 @@ export const actions: Actions = {
 			.bind(destination, locals.user!.id)
 			.run();
 
-		return { requested: result.data.net, fee: result.data.fee };
+		return { requested: result.data.net, fee: result.data.fee, amount };
 	},
 
 	cancel: async ({ request, locals }) => {

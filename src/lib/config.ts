@@ -14,7 +14,7 @@ export interface Tier {
 	daily: number;
 	days: number;
 	slots: number;
-	/** Trial tiers earn no referral commission and cannot unlock cash bonus credits. */
+	/** Starter tier. Kept for labelling only — every tier pays referral commission. */
 	isTrial: boolean;
 }
 
@@ -32,7 +32,7 @@ export const TIERS: readonly Tier[] = [
 	{
 		id: 't2',
 		name: 'Grower',
-		tagline: 'Day-two cash-out',
+		tagline: 'Best all-rounder',
 		price: 800,
 		daily: 225,
 		days: 60,
@@ -65,29 +65,29 @@ export const TIER_BY_ID = Object.fromEntries(TIERS.map((t) => [t.id, t])) as Rec
 
 export const TOTAL_SLOTS = TIERS.reduce((sum, t) => sum + t.slots, 0);
 
+/** One farm window. Every farm pays its first credit 24h after purchase, then every 24h. */
+export const PAYOUT_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
 export const WITHDRAW = {
 	min: 100,
 	max: 50000,
 	feeRate: 0.04,
 	feeFlat: 3,
-	/** One order in flight per account, and a hard 48h cooldown measured from creation. */
+	/** One order open per account, and a hard 48h cooldown measured from creation. */
 	cooldownHours: 48,
-	manualReviewAbove: 20000
+	manualReviewAbove: 20000,
+	/** An account must have bought at least one farm before it can cash out. */
+	requiresFarm: true
 } as const;
 
-export const BONUS = {
-	stages: [
-		{ stage: 1, amount: 25, label: 'Phone verified', hint: 'Confirm your number once.' },
-		{ stage: 2, amount: 25, label: 'First Grower', hint: 'Buy Grower or above. Sprout buyers get credit instead.' },
-		{ stage: 3, amount: 25, label: 'First payout', hint: 'Unlocks the moment a payout is marked sent.' },
-		{ stage: 4, amount: 25, label: '7 days active', hint: 'Open the app on seven separate days.' }
-	],
-	total: 100,
-	/** Purchase of this tier or above unlocks stage 2 as withdrawable cash. */
-	cashTier: 't2' as TierId,
-	/** Below that, the same amount lands as spend-only upgrade credit. */
-	upgradeCreditAmount: 25,
-	sproutDiscount: 25
+/** Straight cash, credited once, at signup. */
+export const SIGNUP_BONUS = 50;
+
+export const REFERRAL = {
+	/** 10% of the invited user's tier price, credited to the inviter's earned balance. */
+	rate: 0.1,
+	percentLabel: '10%',
+	codePrefix: 'EV'
 } as const;
 
 export const SIGNUP_TIERS = TIERS.map((t) => t.id);
@@ -106,6 +106,10 @@ export function multipleOf(tier: Tier): number {
 
 export function breakEvenDays(tier: Tier): number {
 	return tier.price / tier.daily;
+}
+
+export function commissionFor(tier: Tier): number {
+	return Math.floor(tier.price * REFERRAL.rate);
 }
 
 export const APP_NAME = 'EarnValley';

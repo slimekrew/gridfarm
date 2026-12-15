@@ -1,7 +1,8 @@
 import type { DB } from './db';
-import { all, first, newId, run } from './db';
+import { first, newId, run } from './db';
 import { hashPassword, normalisePhone, randomToken, verifyPassword } from './crypto';
 import { dayKey } from '#lib/format';
+import { SIGNUP_BONUS, REFERRAL } from '#lib/config';
 
 export const SESSION_COOKIE = 'gf_session';
 const SESSION_TTL_MS = 30 * 86_400_000;
@@ -16,17 +17,21 @@ export interface SessionUser {
 	activeDays: number;
 	gcash: string | null;
 	gcashLocked: boolean;
+	referralCode: string | null;
 }
 
 export interface AccountSnapshot {
 	userId: string;
-	available: number;
-	pending: number;
+	/** Top-up credit. Buys farms; never withdrawable. */
+	credit: number;
+	/** Farm income plus referral commission. Withdrawable. */
+	earned: number;
+	/** Money held against an open payout request. */
 	held: number;
-	upgradeCredit: number;
 	lifetimeDeposited: number;
 	lifetimeEarned: number;
 	lifetimeWithdrawn: number;
+	referralEarned: number;
 }
 
 interface UserRow {
@@ -41,14 +46,14 @@ interface UserRow {
 	last_active_day: string | null;
 	gcash_number: string | null;
 	gcash_locked: number;
+	referral_code: string | null;
 }
 
 interface AccountRow {
 	user_id: string;
 	available: number;
-	pending: number;
+	earned: number;
 	held: number;
-	upgrade_credit: number;
 	lifetime_deposited: number;
 	lifetime_earned: number;
 	lifetime_withdrawn: number;
@@ -67,13 +72,24 @@ function toSessionUser(row: UserRow): SessionUser {
 		createdAt: row.created_at,
 		activeDays: row.active_days,
 		gcash: row.gcash_number,
-		gcashLocked: row.gcash_locked === 1
+		gcashLocked: row.gcash_locked === 1,
+		referralCode: row.referral_code
 	};
+}
+
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+/** Short, unambiguous invite code. Collisions are retried against the unique index. */
+function makeCode(): string {
+	const bytes = crypto.getRandomValues(new Uint8Array(5));
+	let out = REFERRAL.codePrefix;
+	for (const b of bytes) out += CODE_ALPHABET[b % CODE_ALPHABET.length];
+	return out;
 }
 
 export async function register(
 	db: DB,
-	input: { email: string; phone: string; password: string; deviceId: string | null }
+	input: { email: string; phone: string; password: string; deviceId: string | null; refCode?: string | null }
 ): Promise<AuthResult> {
 	const email = input.email.trim().toLowerCase();
 	const phone = normalisePhone(input.phone);
@@ -90,64 +106,66 @@ export async function register(
 	);
 	if (existing) return { ok: false, error: 'That email or number is already registered.' };
 
+	// An unknown code is ignored rather than blocking signup — the invite link is a
+	// convenience, not a gate.
+	let inviter: string | null = null;
+	const rawCode = (input.refCode ?? '').trim().toUpperCase();
+	if (rawCode) {
+		const found = await first<{ id: string }>(db, 'SELECT id FROM users WHERE referral_code = ?', rawCode);
+		inviter = found?.id ?? null;
+	}
+
 	const { hash, salt } = await hashPassword(input.password);
 	const userId = newId('usr');
 	const now = Date.now();
 	const today = dayKey();
 
-	// Stage 1 lands immediately: the number was supplied and normalised at signup.
-	const bonusRows = [1, 2, 3, 4].map((stage) =>
-		db
-			.prepare(
-				`INSERT INTO bonuses (id, user_id, stage, amount, status, kind, unlocked_at)
-				 VALUES (?, ?, ?, 25, ?, 'CASH', ?)`
-			)
-			.bind(
-				newId('bon'),
-				userId,
-				stage,
-				stage === 1 ? 'UNLOCKED' : 'LOCKED',
-				stage === 1 ? now : null
-			)
-	);
+	for (let attempt = 0; attempt < 6; attempt++) {
+		const code = makeCode();
+		const statements = [
+			db
+				.prepare(
+					`INSERT INTO users (id, email, phone, password_hash, salt, device_id, is_admin, created_at, active_days, last_active_day, referral_code, referred_by)
+					 VALUES (?, ?, ?, ?, ?, ?, 0, ?, 1, ?, ?, ?)`
+				)
+				.bind(userId, email, phone, hash, salt, input.deviceId, now, today, code, inviter),
+			// The welcome bonus is cash, not credit: it lands in `earned` and is
+			// withdrawable the moment the account can request a payout.
+			db
+				.prepare(
+					`INSERT INTO accounts (user_id, available, pending, held, upgrade_credit, earned)
+					 VALUES (?, 0, 0, 0, 0, ?)`
+				)
+				.bind(userId, SIGNUP_BONUS),
+			db
+				.prepare(
+					`INSERT INTO ledger (id, user_id, kind, amount, ref, note, created_at)
+					 VALUES (?, ?, 'BONUS', ?, 'signup', 'Welcome bonus', ?)`
+				)
+				.bind(newId('led'), userId, SIGNUP_BONUS, now)
+		];
 
-	const statements = [
-		db
-			.prepare(
-				`INSERT INTO users (id, email, phone, password_hash, salt, device_id, is_admin, created_at, active_days, last_active_day)
-				 VALUES (?, ?, ?, ?, ?, ?, 0, ?, 1, ?)`
-			)
-			.bind(userId, email, phone, hash, salt, input.deviceId, now, today),
-		db
-			.prepare(`INSERT INTO accounts (user_id, available, pending, held, upgrade_credit) VALUES (?, 25, 0, 0, 0)`)
-			.bind(userId),
-		db
-			.prepare(
-				`INSERT INTO ledger (id, user_id, kind, amount, ref, note, created_at)
-				 VALUES (?, ?, 'BONUS', 25, ?, 'Stage 1 — phone verified', ?)`
-			)
-			.bind(newId('led'), userId, 'bonus:1', now),
-		...bonusRows
-	];
-
-	try {
-		await db.batch(statements);
-	} catch (error) {
-		const message = error instanceof Error ? error.message : String(error);
-		if (message.includes('UNIQUE')) return { ok: false, error: 'That email or number is already registered.' };
-		return { ok: false, error: 'Could not create the account. Try again.' };
+		try {
+			await db.batch(statements);
+			const sessionId = await createSession(db, userId);
+			return { ok: true, userId, sessionId };
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			if (message.includes('users.email') || message.includes('users.phone')) {
+				return { ok: false, error: 'That email or number is already registered.' };
+			}
+			// A referral code collision is the only expected retryable failure.
+			if (!message.includes('referral_code')) {
+				return { ok: false, error: 'Could not create the account. Try again.' };
+			}
+		}
 	}
 
-	const sessionId = await createSession(db, userId);
-	return { ok: true, userId, sessionId };
+	return { ok: false, error: 'Could not create the account. Try again.' };
 }
 
 export async function login(db: DB, email: string, password: string): Promise<AuthResult> {
-	const row = await first<UserRow>(
-		db,
-		'SELECT * FROM users WHERE email = ? LIMIT 1',
-		email.trim().toLowerCase()
-	);
+	const row = await first<UserRow>(db, 'SELECT * FROM users WHERE email = ? LIMIT 1', email.trim().toLowerCase());
 	if (!row) return { ok: false, error: 'Email or password is wrong.' };
 
 	const valid = await verifyPassword(password, row.password_hash, row.salt);
@@ -214,45 +232,42 @@ export async function touchActiveDay(db: DB, user: SessionUser): Promise<void> {
 }
 
 export async function getAccount(db: DB, userId: string): Promise<AccountSnapshot> {
-	const row = await first<AccountRow>(db, 'SELECT * FROM accounts WHERE user_id = ?', userId);
+	const row = await first<AccountRow>(
+		db,
+		`SELECT a.*, u.referral_earned FROM accounts a
+		 JOIN users u ON u.id = a.user_id WHERE a.user_id = ?`,
+		userId
+	);
 	if (!row) {
 		return {
 			userId,
-			available: 0,
-			pending: 0,
+			credit: 0,
+			earned: 0,
 			held: 0,
-			upgradeCredit: 0,
 			lifetimeDeposited: 0,
 			lifetimeEarned: 0,
-			lifetimeWithdrawn: 0
+			lifetimeWithdrawn: 0,
+			referralEarned: 0
 		};
 	}
+	const extra = row as AccountRow & { referral_earned?: number };
 	return {
 		userId: row.user_id,
-		available: row.available,
-		pending: row.pending,
+		credit: row.available,
+		earned: row.earned,
 		held: row.held,
-		upgradeCredit: row.upgrade_credit,
 		lifetimeDeposited: row.lifetime_deposited,
 		lifetimeEarned: row.lifetime_earned,
-		lifetimeWithdrawn: row.lifetime_withdrawn
+		lifetimeWithdrawn: row.lifetime_withdrawn,
+		referralEarned: extra.referral_earned ?? 0
 	};
 }
 
-export async function listBonusStages(
-	db: DB,
-	userId: string
-): Promise<Array<{ stage: number; amount: number; status: string; kind: string; unlockedAt: number | null }>> {
-	const rows = await all<{ stage: number; amount: number; status: string; kind: string; unlocked_at: number | null }>(
+export async function referralCodeFor(db: DB, userId: string): Promise<string | null> {
+	const row = await first<{ referral_code: string | null }>(
 		db,
-		'SELECT stage, amount, status, kind, unlocked_at FROM bonuses WHERE user_id = ? ORDER BY stage',
+		'SELECT referral_code FROM users WHERE id = ?',
 		userId
 	);
-	return rows.map((r) => ({
-		stage: r.stage,
-		amount: r.amount,
-		status: r.status,
-		kind: r.kind,
-		unlockedAt: r.unlocked_at
-	}));
+	return row?.referral_code ?? null;
 }

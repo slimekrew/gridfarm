@@ -36,9 +36,8 @@
 	{/if}
 	{#if form?.tick}
 		<div class="rounded-xl border border-mint-500/40 bg-mint-500/10 px-4 py-3 text-sm text-mint-400">
-			Tick for {form.tick.day}: settled {money(form.tick.settledTotal)} across {form.tick.settled} accounts,
-			accrued {money(form.tick.accruedTotal)} across {form.tick.accruedUserDays} farms
-			{form.tick.skipped ? ' (already ran today)' : ''}.
+			Sweep for {form.tick.day}: credited {money(form.tick.credited)} across {form.tick.farms} farms,
+			{form.tick.expired} finished.
 		</div>
 	{/if}
 
@@ -81,7 +80,7 @@
 					Daily tick
 				</p>
 				<p class="text-xs text-slate-500">
-					Settles pending into available, then accrues every live farm. Safe to replay — one run per day key.
+					Credits every farm whose 24-hour window has opened. Safe to replay — each farm is claimed before it pays.
 				</p>
 			</div>
 			<button

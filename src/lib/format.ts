@@ -66,3 +66,25 @@ export function hoursUntilNextWindow(): number {
 	const target = hours < 9 ? 9 : hours < 21 ? 21 : 33;
 	return target - hours - manila.getMinutes() / 60;
 }
+
+/**
+ * Compact "time until" for a future timestamp: `23h 41m`, `04m 12s`, `now`.
+ * Used for the per-farm 24h payout clock, so it counts in hours and minutes
+ * rather than in calendar days.
+ */
+export function countdown(target: number | null | undefined, from: number = Date.now()): string {
+	if (!target) return '—';
+	const ms = target - from;
+	if (ms <= 0) return 'now';
+	const totalMinutes = Math.floor(ms / 60_000);
+	const hours = Math.floor(totalMinutes / 60);
+	const minutes = totalMinutes % 60;
+	if (hours >= 48) return `${Math.floor(hours / 24)}d ${hours % 24}h`;
+	if (hours >= 1) return `${hours}h ${String(minutes).padStart(2, '0')}m`;
+	return `${Math.max(1, minutes)}m`;
+}
+
+/** Client-side ticking clock label. Same shape as `countdown`, resolved at call time. */
+export function clock(target: number | null | undefined): string {
+	return countdown(target, Date.now());
+}
