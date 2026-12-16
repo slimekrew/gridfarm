@@ -4,8 +4,16 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import Countdown from '#lib/components/Countdown.svelte';
 	import PlotStages from '#lib/components/PlotStages.svelte';
+	import { toast } from '#lib/toast.svelte';
 
 	let { data }: { data: PageData } = $props();
+
+	function guardCashOut(event: MouseEvent) {
+		if (!data.withdrawal.hasFarm || earned < data.withdrawMin) {
+			event.preventDefault();
+			toast('error', 'Please plant a farm first and get atleast ₱100 to withdraw.');
+		}
+	}
 
 	const account = $derived(data.account);
 	const earned = $derived(account?.earned ?? 0);
@@ -32,9 +40,9 @@
 
 <div class="space-y-4">
 	<!-- The one dark anchor: earned headline, actions, slot progress. -->
-	<section class="enter hero-card relative overflow-hidden rounded-[28px]">
+	<section class="enter hero-card relative overflow-hidden rounded-[22px]">
 		<div class="pointer-events-none absolute inset-y-0 right-0 hidden w-[44%] items-center justify-center p-4 sm:flex">
-			<div class="flex h-full max-h-44 w-full items-center justify-center rounded-2xl bg-white/95 p-3 shadow-[0_18px_30px_-18px_rgba(4,38,28,0.6)]">
+			<div class="flex h-full max-h-44 w-full items-center justify-center rounded-xl bg-white/95 p-3 shadow-[0_18px_30px_-18px_rgba(4,38,28,0.6)]">
 				<img
 					src="/illustrations/growing.svg"
 					alt=""
@@ -61,6 +69,7 @@
 			<div class="mt-5 flex flex-wrap gap-2">
 				<a
 					href="/wallet"
+					onclick={guardCashOut}
 					class="pressable inline-flex items-center gap-1.5 rounded-full bg-lime-400 px-4 py-2.5 text-sm font-bold text-forest-900 hover:bg-lime-300"
 				>
 					<Icon name="send" size={15} />
@@ -118,9 +127,10 @@
 		{#each tiles as tile}
 			<a
 				href={tile.href}
-				class="pressable flex flex-col items-center gap-2 rounded-2xl px-2 py-3 text-ink-700 hover:bg-tray"
+				onclick={tile.label === 'Cash out' ? guardCashOut : undefined}
+				class="pressable flex flex-col items-center gap-2 rounded-xl px-2 py-3 text-ink-700 hover:bg-tray"
 			>
-				<span class="grid h-11 w-11 place-items-center rounded-2xl bg-tray text-forest-600">
+				<span class="grid h-11 w-11 place-items-center rounded-xl bg-tray text-forest-600">
 					<Icon name={tile.icon} size={20} />
 				</span>
 				<span class="text-xs font-semibold">{tile.label}</span>
@@ -131,7 +141,7 @@
 	{#if empty}
 		<section class="enter panel relative overflow-hidden p-5">
 			<div class="flex items-start gap-3.5">
-				<span class="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-lime-200 text-forest-700">
+				<span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-lime-200 text-forest-700">
 					<Icon name="sprout" size={20} />
 				</span>
 				<div>
@@ -238,14 +248,14 @@
 	{#if canCashOut}
 		<a
 			href="/wallet"
-			class="enter-fade flex items-center gap-2 rounded-2xl border border-forest-200 bg-forest-100 px-4 py-3 text-sm font-semibold text-forest-700 hover:border-forest-300"
+			class="enter-fade flex items-center gap-2 rounded-xl border border-forest-200 bg-forest-100 px-4 py-3 text-sm font-semibold text-forest-700 hover:border-forest-300"
 		>
 			<Icon name="check-circle" size={16} />
 			{money(earned)} ready to cash out
 		</a>
 	{:else if data.withdrawal.open}
 		<p
-			class="enter-fade flex items-center gap-2 rounded-2xl border border-honey-300 bg-honey-100 px-4 py-3 text-sm font-semibold text-honey-600"
+			class="enter-fade flex items-center gap-2 rounded-xl border border-honey-300 bg-honey-100 px-4 py-3 text-sm font-semibold text-honey-600"
 		>
 			<Icon name="clock" size={16} />
 			Payout of {money(data.withdrawal.open.amount)} in review · from {data.withdrawal.open.source}

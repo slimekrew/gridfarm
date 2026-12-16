@@ -94,15 +94,15 @@
 				</div>
 
 				<dl class="enter mt-9 grid max-w-md grid-cols-3 gap-3" style="--d:240ms">
-					<div class="rounded-2xl border border-line bg-card px-4 py-3">
+					<div class="rounded-xl border border-line bg-card px-4 py-3">
 						<dt class="label">From</dt>
 						<dd class="num mt-1 text-xl font-semibold tracking-tight">{money(200)}</dd>
 					</div>
-					<div class="rounded-2xl border border-line bg-card px-4 py-3">
+					<div class="rounded-xl border border-line bg-card px-4 py-3">
 						<dt class="label">Daily</dt>
 						<dd class="num mt-1 text-xl font-semibold tracking-tight text-forest-600">{money(data.tiers[1].daily)}</dd>
 					</div>
-					<div class="rounded-2xl border border-line bg-card px-4 py-3">
+					<div class="rounded-xl border border-line bg-card px-4 py-3">
 						<dt class="label">Invite</dt>
 						<dd class="num mt-1 text-xl font-semibold tracking-tight">{data.referral}</dd>
 					</div>
@@ -110,8 +110,8 @@
 			</div>
 
 			<div class="enter relative" style="--d:120ms">
-				<div class="hero-card rounded-[34px] p-3 sm:p-4">
-					<div class="rounded-[24px] bg-white p-3 sm:p-4">
+				<div class="hero-card rounded-[24px] p-3 sm:p-4">
+					<div class="rounded-[16px] bg-white p-3 sm:p-4">
 						<img
 							src="/illustrations/hero-garden.svg"
 							alt="Illustration of a gardener tending plants"
@@ -121,7 +121,7 @@
 							fetchpriority="high"
 						/>
 					</div>
-					<div class="relative mt-3 flex items-center justify-between gap-3 rounded-2xl bg-white/95 p-3 pl-4 text-ink-900 mx-1 mb-1">
+					<div class="relative mt-3 flex items-center justify-between gap-3 rounded-xl bg-white/95 p-3 pl-4 text-ink-900 mx-1 mb-1">
 						<div class="flex items-center gap-2.5">
 							<span class="grid h-9 w-9 place-items-center rounded-xl bg-lime-200">
 								<PlotStages stage={2} size={26} />
@@ -152,7 +152,7 @@
 				{#each data.tiers as tier, i}
 					{@const featured = i === 1}
 					<div
-						class="card relative flex flex-col rounded-[24px] p-5 {featured
+						class="card relative flex flex-col rounded-[20px] p-5 {featured
 							? 'hero-card border border-white/10'
 							: 'border border-line bg-card shadow-[0_14px_30px_-24px_rgba(4,38,28,0.45)] hover:border-line-strong'}"
 					>
@@ -216,7 +216,7 @@
 
 	<section class="mx-auto max-w-6xl px-5 py-14">
 		<div class="grid items-center gap-8 lg:grid-cols-[0.9fr_1.1fr]">
-			<div class="enter order-2 rounded-[28px] border border-line bg-card p-4 shadow-[0_16px_36px_-26px_rgba(4,38,28,0.4)] lg:order-1">
+			<div class="enter order-2 rounded-[22px] border border-line bg-card p-4 shadow-[0_16px_36px_-26px_rgba(4,38,28,0.4)] lg:order-1">
 				<img
 					src="/illustrations/payments.svg"
 					alt="Illustration of a person paying with a card"
@@ -253,10 +253,10 @@
 
 		<a
 			href="/register"
-			class="pressable enter mt-6 flex flex-wrap items-center justify-between gap-4 rounded-[24px] hero-card p-5 hover:brightness-105"
+			class="pressable enter mt-6 flex flex-wrap items-center justify-between gap-4 rounded-[20px] hero-card p-5 hover:brightness-105"
 		>
 			<div class="flex items-center gap-3.5">
-				<span class="grid h-11 w-11 place-items-center rounded-2xl bg-lime-400 text-forest-900">
+				<span class="grid h-11 w-11 place-items-center rounded-xl bg-lime-400 text-forest-900">
 					<Icon name="users" size={19} />
 				</span>
 				<div>

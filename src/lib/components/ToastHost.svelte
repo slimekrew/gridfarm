@@ -36,12 +36,12 @@
 </script>
 
 <div
-	class="pointer-events-none fixed inset-x-4 top-4 z-[60] flex flex-col gap-2 sm:left-auto sm:right-5 sm:top-5 sm:w-[22rem]"
+	class="pointer-events-none fixed inset-x-4 bottom-[calc(5.5rem_+_env(safe-area-inset-bottom))] z-[60] flex flex-col gap-2 sm:inset-x-auto sm:bottom-auto sm:right-5 sm:top-5 sm:w-[22rem]"
 >
 	{#each toastState.items as item (item.id)}
 		{@const t = tone[item.kind]}
 		<div
-			class="toast-in pointer-events-auto relative w-full overflow-hidden rounded-2xl border {t.box} p-3 pr-9 shadow-[0_18px_36px_-18px_rgba(4,38,28,0.45)]"
+			class="toast-in pointer-events-auto relative w-full overflow-hidden rounded-xl border {t.box} p-3 pr-9 shadow-[0_18px_36px_-18px_rgba(4,38,28,0.45)]"
 			role={item.kind === 'error' ? 'alert' : 'status'}
 		>
 			<div class="flex items-start gap-2.5">

@@ -74,7 +74,7 @@
 			<section class="card panel relative overflow-hidden p-4 sm:p-5">
 				<div class="flex flex-wrap items-start justify-between gap-3">
 					<div class="flex items-start gap-3">
-						<span class="grid h-11 w-11 shrink-0 place-items-center rounded-2xl {tier.isTrial ? 'bg-tray' : 'bg-lime-200'}">
+						<span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl {tier.isTrial ? 'bg-tray' : 'bg-lime-200'}">
 							<PlotStages stage={stage[tier.id]} size={30} />
 						</span>
 						<div>
@@ -88,8 +88,7 @@
 									</span>
 								{/if}
 							</div>
-							<p class="num mt-1.5 text-sm text-ink-500">
-								{money(tier.price)} <span class="text-ink-300">→</span>
+							<p class="num text-sm text-ink-500">
 								<span class="font-semibold text-forest-600">{money(tier.daily)}</span>/day · {tier.days} days
 							</p>
 						</div>
@@ -111,7 +110,7 @@
 						{#if filled}
 							{@const farm = tierFarms[i]}
 							<div
-								class="enter-pop slot-active flex min-h-[8.75rem] flex-col rounded-2xl border border-forest-200 bg-forest-100 p-3"
+								class="enter-pop slot-active flex min-h-[8.75rem] flex-col rounded-xl border border-forest-200 bg-forest-100 p-3"
 								style="--d:{i * 40}ms"
 							>
 								<div class="flex items-start">
@@ -130,16 +129,16 @@
 								type="button"
 								onclick={() => pick(tier.id)}
 								aria-label="Purchase a {tier.name} slot for {money(tier.price)}"
-								class="pressable group flex min-h-[8.75rem] flex-col items-start justify-between gap-2 rounded-2xl border border-dashed border-line-strong bg-tray p-3 text-left hover:border-forest-400 hover:bg-forest-100"
+								class="pressable group flex min-h-[8.75rem] flex-col items-start justify-between gap-2 rounded-xl border border-dashed border-line-strong bg-tray p-3 text-left hover:border-forest-400 hover:bg-forest-100"
 							>
 								<span class="grid h-9 w-9 place-items-center rounded-xl bg-card text-forest-600 ring-1 ring-line transition group-hover:bg-forest-600 group-hover:text-white">
 									<Icon name="plus" size={17} stroke={2.2} />
 								</span>
 								<span class="block w-full">
 									<span class="block text-[11px] font-semibold text-ink-500">Purchase slot</span>
-									<span class="num block text-base font-bold leading-tight text-ink-800">{money(tier.price)}</span>
-									<span class="block pt-0.5 text-[11px] leading-tight text-ink-500">
-										Earn <span class="num font-semibold text-forest-600">{money(tier.daily)}</span> per day
+									<span class="num block text-xs font-semibold leading-tight text-ink-600">{money(tier.price)}</span>
+									<span class="block pt-0.5 text-sm font-bold leading-tight text-forest-700">
+										Earn <span class="num">{money(tier.daily)}</span> a day
 									</span>
 								</span>
 							</button>
@@ -155,11 +154,11 @@
 	<Dialog.Portal>
 		<Dialog.Overlay class="fixed inset-0 z-40 bg-forest-950/55 backdrop-blur-[2px]" />
 		<Dialog.Content
-			class="enter-pop overscroll-contain fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[28px] border border-line bg-card p-5 shadow-[0_30px_60px_-24px_rgba(4,38,28,0.6)]"
+			class="enter-pop overscroll-contain fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[22px] border border-line bg-card p-5 shadow-[0_30px_60px_-24px_rgba(4,38,28,0.6)]"
 		>
 			<div class="flex items-start justify-between gap-3">
 				<div class="flex items-center gap-3">
-					<span class="grid h-11 w-11 place-items-center rounded-2xl bg-lime-200">
+					<span class="grid h-11 w-11 place-items-center rounded-xl bg-lime-200">
 						<PlotStages stage={stage[selected]} size={30} />
 					</span>
 					<div>
@@ -202,7 +201,7 @@
 			</dl>
 
 			<!-- Payment method card: sandbox until the provider is wired in. -->
-			<div class="mt-3 flex items-center gap-3 rounded-2xl border border-line bg-tray p-3">
+			<div class="mt-3 flex items-center gap-3 rounded-xl border border-line bg-tray p-3">
 				<img
 					src="/illustrations/credit-card.svg"
 					alt=""

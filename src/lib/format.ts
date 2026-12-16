@@ -13,6 +13,17 @@ export function plain(value: number): string {
 	return new Intl.NumberFormat('en-PH').format(Math.round(value));
 }
 
+/** Masks an email for public lists: `user****6@gmail.com`. */
+export function redactEmail(email: string): string {
+	const at = email.lastIndexOf('@');
+	if (at <= 0) return email;
+	const local = email.slice(0, at);
+	const domain = email.slice(at);
+	if (local.length <= 1) return `${local}****${domain}`;
+	const head = local.slice(0, Math.min(4, local.length - 1));
+	return `${head}****${local.slice(-1)}${domain}`;
+}
+
 export function shortDate(ms: number | string | null | undefined): string {
 	if (!ms) return '—';
 	const d = typeof ms === 'string' ? new Date(ms) : new Date(ms);

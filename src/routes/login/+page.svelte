@@ -37,7 +37,7 @@
 					autocomplete="email"
 					spellcheck="false"
 					placeholder="you@email.com…"
-					class="w-full rounded-2xl border border-line-strong bg-tray px-4 py-3 text-base transition focus:border-forest-500 focus:ring-4 focus:ring-forest-500/15"
+					class="w-full rounded-xl border border-line-strong bg-tray px-4 py-3 text-base transition focus:border-forest-500 focus:ring-4 focus:ring-forest-500/15"
 				/>
 			</label>
 			<label class="block">
@@ -51,7 +51,7 @@
 					required
 					autocomplete="current-password"
 					placeholder="Your password…"
-					class="w-full rounded-2xl border border-line-strong bg-tray px-4 py-3 text-base transition focus:border-forest-500 focus:ring-4 focus:ring-forest-500/15"
+					class="w-full rounded-xl border border-line-strong bg-tray px-4 py-3 text-base transition focus:border-forest-500 focus:ring-4 focus:ring-forest-500/15"
 				/>
 			</label>
 			<button

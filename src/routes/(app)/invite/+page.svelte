@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { PageData } from './$types';
-	import { money, shortDate } from '#lib/format';
+	import { money, shortDate, redactEmail } from '#lib/format';
 	import { toast } from '#lib/toast.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import EmptyArt from '#lib/components/EmptyArt.svelte';
@@ -44,7 +44,7 @@
 </svelte:head>
 
 <div class="space-y-4">
-	<section class="enter hero-card relative overflow-hidden rounded-[28px] p-5 sm:p-6">
+	<section class="enter hero-card relative overflow-hidden rounded-[22px] p-5 sm:p-6">
 		<div class="relative">
 			<h1 class="flex items-center gap-2.5 text-2xl text-white">
 				<span class="grid h-9 w-9 place-items-center rounded-xl bg-lime-400 text-forest-900">
@@ -58,7 +58,7 @@
 			</p>
 		</div>
 
-		<div class="relative mt-5 rounded-2xl border border-white/10 bg-forest-950/50 p-3.5">
+		<div class="relative mt-5 rounded-xl border border-white/10 bg-forest-950/50 p-3.5">
 			<p class="text-[10px] font-semibold uppercase tracking-[0.08em] text-white/55">Your invite code</p>
 			<div class="mt-1.5 flex items-center justify-between gap-2">
 				<p class="num text-lg font-semibold tracking-[0.14em] text-lime-400">{data.code ?? '—'}</p>
@@ -119,7 +119,7 @@
 			<p class="label text-[10px]">Bought</p>
 			<p class="num mt-1 text-xl font-semibold sm:text-2xl">{data.stats.active}</p>
 		</div>
-		<div class="rounded-[20px] border border-lime-500/50 bg-lime-200 p-3.5">
+		<div class="rounded-[14px] border border-lime-500/50 bg-lime-200 p-3.5">
 			<p class="label text-[10px] text-forest-700">Commission</p>
 			<p class="num mt-1 text-xl font-semibold text-forest-700 sm:text-2xl">{money(data.stats.earned)}</p>
 		</div>
@@ -168,7 +168,7 @@
 				{#each data.stats.invitees as person}
 					<li class="flex items-center justify-between gap-3 px-4 py-3.5">
 						<div class="min-w-0">
-							<p class="truncate text-sm font-medium text-ink-800">{person.email}</p>
+							<p class="truncate text-sm font-medium text-ink-800">{redactEmail(person.email)}</p>
 							<p class="num text-xs text-ink-400">{shortDate(person.joinedAt)}</p>
 						</div>
 						<div class="shrink-0 text-right">

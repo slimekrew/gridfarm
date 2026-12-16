@@ -20,7 +20,7 @@
 		{
 			sm: 'h-8 w-8 rounded-[10px]',
 			md: 'h-10 w-10 rounded-[14px]',
-			lg: 'h-12 w-12 rounded-2xl'
+			lg: 'h-12 w-12 rounded-xl'
 		}[size]
 	);
 

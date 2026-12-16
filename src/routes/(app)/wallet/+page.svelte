@@ -58,7 +58,7 @@
 	</div>
 
 	<!-- Earned balance hero -->
-	<div class="hero-card relative overflow-hidden rounded-[24px] p-5">
+	<div class="hero-card relative overflow-hidden rounded-[20px] p-5">
 		<div class="flex items-center justify-between">
 			<p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-white/65">Earned · farms &amp; invites</p>
 			<span class="grid h-8 w-8 place-items-center rounded-xl bg-white/10 text-lime-400">
@@ -141,7 +141,7 @@
 				<form method="POST" action="?/withdraw" class="mt-4 space-y-4">
 					<label class="block">
 						<span class="mb-1.5 block text-sm font-medium text-ink-700">Amount</span>
-						<div class="flex items-center gap-2 rounded-2xl border border-line-strong bg-tray px-3.5 transition focus-within:border-forest-500 focus-within:ring-4 focus-within:ring-forest-500/15">
+						<div class="flex items-center gap-2 rounded-xl border border-line-strong bg-tray px-3.5 transition focus-within:border-forest-500 focus-within:ring-4 focus-within:ring-forest-500/15">
 							<span class="num text-lg font-semibold text-ink-400">₱</span>
 							<input
 								name="amount"
@@ -186,7 +186,7 @@
 							required
 							value={data.gcash ?? ''}
 							readonly={data.gcashLocked}
-							class="w-full rounded-2xl border border-line-strong bg-tray px-4 py-3 text-base tracking-wide transition focus:border-forest-500 focus:ring-4 focus:ring-forest-500/15 read-only:opacity-60"
+							class="w-full rounded-xl border border-line-strong bg-tray px-4 py-3 text-base tracking-wide transition focus:border-forest-500 focus:ring-4 focus:ring-forest-500/15 read-only:opacity-60"
 							placeholder="0917 123 4567…"
 						/>
 						{#if data.gcashLocked}
@@ -258,7 +258,7 @@
 					<span class="font-semibold text-ink-800">At least one farm</span>
 				</li>
 			</ul>
-			<div class="mt-4 rounded-2xl border border-line bg-tray p-3.5 text-xs leading-relaxed text-ink-500">
+			<div class="mt-4 rounded-xl border border-line bg-tray p-3.5 text-xs leading-relaxed text-ink-500">
 				Payouts go to GCash after manual approval, usually inside one window.
 			</div>
 		</section>

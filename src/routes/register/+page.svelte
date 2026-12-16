@@ -26,7 +26,7 @@
 		<Brand size="md" />
 	</div>
 
-	<div class="enter rounded-2xl border border-lime-500/60 bg-lime-200 px-4 py-3.5" style="--d:40ms">
+	<div class="enter rounded-xl border border-lime-500/60 bg-lime-200 px-4 py-3.5" style="--d:40ms">
 		<p class="flex items-center gap-2 text-sm font-bold text-forest-800">
 			<Icon name="gift" size={16} />
 			{money(SIGNUP_BONUS)} cash, straight away
@@ -60,7 +60,7 @@
 					autocomplete="email"
 					spellcheck="false"
 					value={lastEmail}
-					class="w-full rounded-2xl border border-line-strong bg-tray px-4 py-3 text-base transition focus:border-forest-500 focus:ring-4 focus:ring-forest-500/15"
+					class="w-full rounded-xl border border-line-strong bg-tray px-4 py-3 text-base transition focus:border-forest-500 focus:ring-4 focus:ring-forest-500/15"
 					placeholder="you@email.com…"
 				/>
 			</label>
@@ -77,7 +77,7 @@
 					autocomplete="tel"
 					inputmode="numeric"
 					value={lastPhone}
-					class="w-full rounded-2xl border border-line-strong bg-tray px-4 py-3 text-base tracking-wide transition focus:border-forest-500 focus:ring-4 focus:ring-forest-500/15"
+					class="w-full rounded-xl border border-line-strong bg-tray px-4 py-3 text-base tracking-wide transition focus:border-forest-500 focus:ring-4 focus:ring-forest-500/15"
 					placeholder="0917 123 4567…"
 				/>
 				<span class="mt-1.5 block text-xs text-ink-400">PH numbers only. Used for payouts.</span>
@@ -94,7 +94,7 @@
 					required
 					minlength="8"
 					autocomplete="new-password"
-					class="w-full rounded-2xl border border-line-strong bg-tray px-4 py-3 text-base transition focus:border-forest-500 focus:ring-4 focus:ring-forest-500/15"
+					class="w-full rounded-xl border border-line-strong bg-tray px-4 py-3 text-base transition focus:border-forest-500 focus:ring-4 focus:ring-forest-500/15"
 					placeholder="At least 8 characters…"
 				/>
 			</label>
