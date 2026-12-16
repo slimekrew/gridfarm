@@ -24,7 +24,7 @@ export const TIERS: readonly Tier[] = [
 		name: 'Sprout',
 		tagline: 'The starter field',
 		price: 200,
-		daily: 50,
+		daily: 75,
 		days: 30,
 		slots: 3,
 		isTrial: true

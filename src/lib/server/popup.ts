@@ -20,7 +20,7 @@ export type PopupResult = { ok: true; data: PopupSettings } | { ok: false; error
 export const DEFAULT_POPUP: PopupSettings = {
 	enabled: true,
 	title: 'Welcome to EarnValley',
-	body: 'Plant a farm, watch it grow, and cash out your earnings every other day. Start with a Sprout farm for just ₱200 and earn ₱50 a day.',
+	body: 'Plant a farm, watch it grow, and cash out your earnings every other day. Start with a Sprout farm for just ₱200 and earn ₱75 a day.',
 	ctaLabel: 'Start farming',
 	ctaHref: '/farm',
 	updatedAt: 0
