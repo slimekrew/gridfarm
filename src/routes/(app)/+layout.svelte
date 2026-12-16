@@ -21,34 +21,29 @@
 	const busy = $derived(Boolean(navigating?.to));
 </script>
 
-<div class="min-h-dvh pb-[calc(6.5rem_+_env(safe-area-inset-bottom))] sm:pb-0">
+<div class="min-h-dvh pb-[calc(7rem_+_env(safe-area-inset-bottom))] sm:pb-0">
 	<a
 		href="#main"
-		class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-mint-500 focus:px-3 focus:py-2 focus:text-sm focus:font-bold focus:text-ink-950"
+		class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-forest-700 focus:px-3 focus:py-2 focus:text-sm focus:font-bold focus:text-white"
 	>
 		Skip to content
 	</a>
 
-	<header class="sticky top-0 z-30 border-b border-ink-800 bg-ink-950/85 backdrop-blur-xl">
+	<header class="sticky top-0 z-30 border-b border-line/80 bg-canvas/85 backdrop-blur-xl">
 		<div class="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-2.5">
 			<Brand href="/dashboard" size="sm" />
 
-			<nav class="hidden items-center gap-0.5 sm:flex" aria-label="Main">
+			<nav class="hidden items-center gap-1 rounded-full border border-line bg-card p-1 shadow-[0_8px_20px_-16px_rgba(4,38,28,0.4)] sm:flex" aria-label="Main">
 				{#each nav as item}
 					{@const active = path === item.href}
 					<a
 						href={item.href}
 						aria-current={active ? 'page' : undefined}
-						class="pressable relative inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium {active
-							? 'text-white'
-							: 'text-moss-400 hover:bg-ink-900 hover:text-white'}"
+						class="pressable inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold {active
+							? 'bg-forest-700 text-white shadow-[0_6px_14px_-8px_rgba(4,38,28,0.7)]'
+							: 'text-ink-500 hover:bg-tray hover:text-ink-900'}"
 					>
-						<Icon
-							name={item.icon}
-							size={15}
-							stroke={active ? 2.1 : 1.75}
-							class={active ? 'text-mint-400' : 'text-moss-500'}
-						/>
+						<Icon name={item.icon} size={15} stroke={active ? 2.1 : 1.8} class={active ? 'text-lime-400' : 'text-ink-400'} />
 						{item.label}
 					</a>
 				{/each}
@@ -56,10 +51,10 @@
 					<a
 						href="/admin"
 						aria-current={path === '/admin' ? 'page' : undefined}
-						class="pressable inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium {path ===
+						class="pressable inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold {path ===
 						'/admin'
-							? 'text-white'
-							: 'text-gold-400/80 hover:bg-ink-900 hover:text-gold-300'}"
+							? 'bg-honey-400 text-ink-950'
+							: 'text-ink-500 hover:bg-tray hover:text-honey-600'}"
 					>
 						<Icon name="shield" size={15} />
 						Payouts
@@ -68,22 +63,23 @@
 			</nav>
 
 			<div class="flex items-center gap-1.5">
-				<!-- Passive balance, so it reads as a chip, not a button. -->
 				<a
 					href="/wallet"
 					aria-label="Top-up credit: {money(credit)}"
-					class="pressable group inline-flex items-center gap-1.5 rounded-full border border-ink-700 bg-ink-900/80 py-1 pl-2 pr-2.5 hover:border-gold-400/50"
+					class="pressable inline-flex items-center gap-1.5 rounded-full border border-line bg-card py-1.5 pl-2.5 pr-3 shadow-[0_6px_16px_-14px_rgba(4,38,28,0.5)] hover:border-honey-400"
 				>
-					<Icon name="banknote" size={12} class="text-gold-400/80" />
-					<span class="num text-xs font-semibold text-gold-300">{money(credit)}</span>
+					<span class="grid h-5 w-5 place-items-center rounded-full bg-honey-200 text-honey-600">
+						<Icon name="banknote" size={11} stroke={2} />
+					</span>
+					<span class="num text-xs font-semibold text-ink-900">{money(credit)}</span>
 				</a>
 				<form method="POST" action="/logout">
 					<button
-						class="pressable inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-moss-400 hover:bg-ink-900 hover:text-white"
+						class="pressable inline-flex items-center gap-1.5 rounded-full p-2 text-ink-400 hover:bg-card hover:text-ink-900"
 						type="submit"
 						aria-label="Log out"
 					>
-						<Icon name="logout" size={15} />
+						<Icon name="logout" size={16} />
 					</button>
 				</form>
 			</div>
@@ -91,7 +87,7 @@
 
 		{#if busy}
 			<div class="absolute inset-x-0 bottom-0 h-0.5 overflow-hidden" aria-hidden="true">
-				<div class="nav-progress-bar h-full w-full bg-gradient-to-r from-transparent via-mint-400 to-transparent"></div>
+				<div class="nav-progress-bar h-full w-full bg-gradient-to-r from-transparent via-lime-500 to-transparent"></div>
 			</div>
 		{/if}
 	</header>
@@ -104,25 +100,29 @@
 		{/key}
 	</main>
 
+	<!-- Floating emerald pill nav on phones, like the reference's dark dock. -->
 	<nav
-		class="fixed inset-x-0 bottom-0 z-30 border-t border-ink-800 bg-ink-950/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl sm:hidden"
+		class="fixed inset-x-3 bottom-[calc(0.75rem_+_env(safe-area-inset-bottom))] z-30 sm:hidden"
 		aria-label="Main"
 	>
-		<div class="grid grid-cols-4">
+		<div
+			class="hero-card flex items-center justify-between rounded-full border border-white/10 p-1.5 pl-2 pr-2"
+		>
 			{#each nav as item}
 				{@const active = path === item.href}
 				<a
 					href={item.href}
 					aria-current={active ? 'page' : undefined}
-					class="pressable relative flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium {active
-						? 'text-mint-400'
-						: 'text-moss-500'}"
+					class="pressable relative flex flex-1 flex-col items-center gap-0.5 rounded-full py-1.5 text-[10px] font-semibold {active
+						? 'text-white'
+						: 'text-white/60'}"
 				>
-					{#if active}
-						<span class="absolute inset-x-5 top-0 h-0.5 rounded-full bg-mint-400"></span>
-					{/if}
-					<span class="grid h-7 w-9 place-items-center rounded-lg {active ? 'bg-mint-500/10' : ''}">
-						<Icon name={item.icon} size={19} stroke={active ? 2.1 : 1.6} />
+					<span
+						class="grid h-8 w-11 place-items-center rounded-full {active
+							? 'bg-white text-forest-700'
+							: 'text-white/70'}"
+					>
+						<Icon name={item.icon} size={18} stroke={active ? 2.2 : 1.8} />
 					</span>
 					{item.label}
 				</a>

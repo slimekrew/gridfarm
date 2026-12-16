@@ -16,161 +16,182 @@
 	const empty = $derived(data.farms.length === 0);
 
 	const stage = { t1: 1, t2: 2, t3: 3, t4: 4 } as const;
+
+	const tiles = $derived([
+		{ href: '/farm', label: 'Farm', icon: 'sprout' as const },
+		{ href: '/wallet', label: 'Wallet', icon: 'wallet' as const },
+		{ href: '/invite', label: 'Invite', icon: 'users' as const },
+		data.user.isAdmin
+			? { href: '/admin', label: 'Payouts', icon: 'shield' as const }
+			: { href: '/wallet', label: 'Top up', icon: 'banknote' as const }
+	]);
 </script>
 
 <svelte:head>
 	<title>Home — EarnValley</title>
 </svelte:head>
 
-<div class="space-y-4">
-	<!-- Earned is the headline; top-up credit stays in the header where it can't compete. -->
-	<section class="enter lit relative overflow-hidden rounded-[20px] border border-ink-700 bg-ink-900">
-		<div
-			class="pointer-events-none absolute inset-y-0 right-0 hidden w-[52%] items-center justify-end sm:flex"
-		>
-			<FarmerArt class="h-full w-full translate-x-2 translate-y-2 opacity-90" />
-		</div>
-		<div
-			class="pointer-events-none absolute -left-20 -top-24 h-56 w-56 rounded-full bg-mint-500/10 blur-2xl"
-		></div>
+<h1 class="sr-only">Dashboard</h1>
 
-		<div class="relative p-5 sm:max-w-[58%] sm:p-6">
-			<p class="label flex items-center gap-1.5">
-				<Icon name="coins" size={11} class="text-mint-400/80" />
+<div class="space-y-4">
+	<!-- The one dark anchor: earned headline, actions, slot progress. -->
+	<section class="enter hero-card relative overflow-hidden rounded-[28px]">
+		<div class="pointer-events-none absolute inset-y-0 right-0 hidden w-[46%] items-end justify-end pb-4 pr-4 sm:flex">
+			<FarmerArt class="h-full w-full" />
+		</div>
+
+		<div class="relative p-5 sm:max-w-[60%] sm:p-6">
+			<p class="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-white/65">
+				<Icon name="coins" size={12} class="text-lime-400" />
 				Earned from farms
 			</p>
-			<p class="num mt-1.5 text-4xl font-semibold tracking-tight text-mint-400 sm:text-5xl">
+			<p class="num mt-1.5 text-4xl font-semibold tracking-tight text-white sm:text-5xl">
 				{money(earned)}
 			</p>
-			<p class="num mt-1.5 text-sm text-moss-400">
+			<p class="num mt-1.5 text-sm text-white/65">
 				{money(account?.lifetimeEarned ?? 0)} all time · cash out from {money(data.withdrawMin)}
 			</p>
 
-			<div class="mt-4 flex flex-wrap gap-2">
+			<div class="mt-5 flex flex-wrap gap-2">
 				<a
 					href="/wallet"
-					class="pressable inline-flex items-center gap-1.5 rounded-xl bg-mint-500 px-4 py-2.5 text-sm font-bold text-ink-950 hover:bg-mint-400"
+					class="pressable inline-flex items-center gap-1.5 rounded-full bg-lime-400 px-4 py-2.5 text-sm font-bold text-forest-900 hover:bg-lime-300"
 				>
 					<Icon name="send" size={15} />
 					Cash out
 				</a>
 				<a
 					href="/farm"
-					class="pressable inline-flex items-center gap-1.5 rounded-xl border border-ink-600 px-4 py-2.5 text-sm font-semibold text-moss-200 hover:bg-ink-800"
+					class="pressable inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/15"
 				>
-					<Icon name="sprout" size={15} />
+					<Icon name="sprout" size={15} class="text-lime-400" />
 					Add farm
 				</a>
 			</div>
 
 			<div class="mt-5 flex items-center gap-3">
-				<div class="h-1.5 flex-1 overflow-hidden rounded-full bg-ink-800">
+				<div class="hatch-light h-2 flex-1 overflow-hidden rounded-full bg-white/10">
 					<div
-						class="grow-bar h-full rounded-full bg-gradient-to-r from-mint-600 to-mint-400"
+						class="grow-bar h-full rounded-full bg-lime-400"
 						style="width: {Math.round((data.filledSlots / data.totalSlots) * 100)}%"
 					></div>
 				</div>
-				<span class="num text-xs text-moss-400">{data.filledSlots}/{data.totalSlots} slots</span>
+				<span class="num text-xs font-medium text-white/70">{data.filledSlots}/{data.totalSlots} slots</span>
 			</div>
 		</div>
-
-		<!-- Compact art band on phones, where the side illustration would crowd the number. -->
-		<FarmerArt class="block h-24 w-full sm:hidden" mood="earned" />
 	</section>
 
 	<!-- Two figures, not three. Credit lives in the header; a third copy is clutter. -->
-	<div class="stagger grid grid-cols-2 gap-2.5 sm:gap-3">
-		<div class="panel lit p-3.5">
+	<div class="stagger grid grid-cols-2 gap-3">
+		<div class="panel p-4">
 			<div class="flex items-center justify-between">
-				<p class="label text-[10px]">Per day</p>
-				<Icon name="sun" size={13} class={data.dailyTotal > 0 ? 'text-gold-400/80' : 'text-moss-600'} />
+				<p class="label">Per day</p>
+				<span class="grid h-7 w-7 place-items-center rounded-lg bg-honey-100 text-honey-500">
+					<Icon name="sun" size={14} />
+				</span>
 			</div>
-			<p class="num mt-1 text-xl font-semibold sm:text-2xl">{money(data.dailyTotal)}</p>
+			<p class="num mt-1.5 text-2xl font-semibold tracking-tight">{money(data.dailyTotal)}</p>
 		</div>
-		<div class="panel lit p-3.5">
+		<div class="panel p-4">
 			<div class="flex items-center justify-between">
-				<p class="label text-[10px]">Next payout</p>
-				<Icon name="clock" size={13} class="text-moss-500" />
+				<p class="label">Next payout</p>
+				<span class="grid h-7 w-7 place-items-center rounded-lg bg-forest-100 text-forest-600">
+					<Icon name="clock" size={14} />
+				</span>
 			</div>
 			{#if data.nextPayoutAt}
-				<Countdown target={data.nextPayoutAt} class="mt-1 block text-xl font-semibold sm:text-2xl" />
+				<Countdown target={data.nextPayoutAt} class="mt-1.5 block text-2xl font-semibold tracking-tight" />
 			{:else}
-				<p class="num mt-1 text-xl font-semibold text-moss-500 sm:text-2xl">—</p>
+				<p class="num mt-1.5 text-2xl font-semibold text-ink-300">—</p>
 			{/if}
 		</div>
 	</div>
 
+	<!-- Category tiles, four soft squares on white. -->
+	<nav class="enter panel grid gap-1 p-2 {data.user.isAdmin ? 'grid-cols-4' : 'grid-cols-4'}" aria-label="Shortcuts">
+		{#each tiles as tile}
+			<a
+				href={tile.href}
+				class="pressable flex flex-col items-center gap-2 rounded-2xl px-2 py-3 text-ink-700 hover:bg-tray"
+			>
+				<span class="grid h-11 w-11 place-items-center rounded-2xl bg-tray text-forest-600">
+					<Icon name={tile.icon} size={20} />
+				</span>
+				<span class="text-xs font-semibold">{tile.label}</span>
+			</a>
+		{/each}
+	</nav>
+
 	{#if empty}
-		<section class="enter lit relative overflow-hidden rounded-[20px] border border-mint-500/25 bg-mint-500/[0.05]">
-			<div class="p-5">
-				<div class="flex items-start gap-3">
-					<span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-mint-500 text-ink-950">
-						<Icon name="sprout" size={19} />
-					</span>
-					<div>
-						<h2 class="text-lg leading-tight">Plant your first farm</h2>
-						<p class="num mt-1 text-sm text-moss-400">
-							{money(data.starterPrice)} once → {money(data.starterDaily)} every day
-						</p>
-					</div>
+		<section class="enter panel relative overflow-hidden p-5">
+			<div class="flex items-start gap-3.5">
+				<span class="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-lime-200 text-forest-700">
+					<Icon name="sprout" size={20} />
+				</span>
+				<div>
+					<h2 class="text-lg leading-tight">Plant your first farm</h2>
+					<p class="num mt-1 text-sm text-ink-500">
+						{money(data.starterPrice)} once → {money(data.starterDaily)} every day
+					</p>
 				</div>
-
-				<!-- Steps carry a state, not three identical boxes. -->
-				<ol class="mt-4 space-y-0 text-sm">
-					<li class="flex items-start gap-3">
-						<span class="flex flex-col items-center">
-							<span class="grid h-6 w-6 place-items-center rounded-full bg-mint-500/15 text-[11px] font-bold text-mint-400 ring-1 ring-mint-500/40">1</span>
-							<span class="h-5 w-px bg-ink-600"></span>
-						</span>
-						<span class="pt-0.5 text-moss-200">Top up credit — or use your ₱50 signup cash</span>
-					</li>
-					<li class="flex items-start gap-3">
-						<span class="flex flex-col items-center">
-							<span class="grid h-6 w-6 place-items-center rounded-full bg-ink-800 text-[11px] font-bold text-moss-400">2</span>
-							<span class="h-5 w-px bg-ink-800"></span>
-						</span>
-						<span class="pt-0.5 text-moss-400">Buy a Sprout farm</span>
-					</li>
-					<li class="flex items-start gap-3">
-						<span class="flex flex-col items-center">
-							<span class="grid h-6 w-6 place-items-center rounded-full bg-ink-800 text-[11px] font-bold text-moss-400">3</span>
-						</span>
-						<span class="pt-0.5 text-moss-400">First {money(data.starterDaily)} lands 24h later</span>
-					</li>
-				</ol>
-
-				<a
-					href="/farm"
-					class="pressable mt-4 inline-flex items-center gap-1.5 rounded-xl bg-mint-500 px-4 py-2.5 text-sm font-bold text-ink-950 hover:bg-mint-400"
-				>
-					<Icon name="grid" size={15} />
-					Open the farm grid
-				</a>
 			</div>
+
+			<ol class="mt-4 space-y-0 text-sm">
+				<li class="flex items-start gap-3">
+					<span class="flex flex-col items-center">
+						<span class="num grid h-6 w-6 place-items-center rounded-full bg-forest-600 text-[11px] font-bold text-white">1</span>
+						<span class="h-5 w-px bg-line"></span>
+					</span>
+					<span class="pt-0.5 text-ink-700">Top up credit — or use your ₱50 signup cash</span>
+				</li>
+				<li class="flex items-start gap-3">
+					<span class="flex flex-col items-center">
+						<span class="num grid h-6 w-6 place-items-center rounded-full bg-tray text-[11px] font-bold text-ink-500 ring-1 ring-line">2</span>
+						<span class="h-5 w-px bg-line"></span>
+					</span>
+					<span class="pt-0.5 text-ink-500">Buy a Sprout farm</span>
+				</li>
+				<li class="flex items-start gap-3">
+					<span class="flex flex-col items-center">
+						<span class="num grid h-6 w-6 place-items-center rounded-full bg-tray text-[11px] font-bold text-ink-500 ring-1 ring-line">3</span>
+					</span>
+					<span class="pt-0.5 text-ink-500">First {money(data.starterDaily)} lands 24h later</span>
+				</li>
+			</ol>
+
+			<a
+				href="/farm"
+				class="pressable mt-4 inline-flex items-center gap-1.5 rounded-full bg-forest-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-forest-600"
+			>
+				<Icon name="grid" size={15} class="text-lime-400" />
+				Open the farm grid
+			</a>
 		</section>
 	{:else}
 		<section class="enter panel overflow-hidden">
-			<div class="flex items-center justify-between border-b border-ink-800 px-4 py-3">
+			<div class="flex items-center justify-between border-b border-line px-4 py-3.5">
 				<h2 class="flex items-center gap-2 text-base">
-					<Icon name="tractor" size={15} class="text-mint-400" />
+					<span class="grid h-7 w-7 place-items-center rounded-lg bg-lime-200 text-forest-700">
+						<Icon name="tractor" size={15} />
+					</span>
 					Running farms
 				</h2>
-				<span class="num text-xs text-moss-500">{data.farms.length}</span>
+				<span class="num rounded-full bg-tray px-2.5 py-0.5 text-xs font-semibold text-ink-500">{data.farms.length}</span>
 			</div>
-			<ul class="stagger divide-y divide-ink-800">
+			<ul class="stagger divide-y divide-line">
 				{#each data.farms as farm}
 					{@const progress = Math.min(100, Math.round((farm.day / farm.days) * 100))}
-					<li class="flex items-center justify-between gap-3 px-4 py-3">
-						<div class="flex min-w-0 items-center gap-2.5">
-							<span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-mint-500/10 text-mint-400">
-								<PlotStages stage={stage[farm.tier]} size={22} toned="currentColor" />
+					<li class="flex items-center justify-between gap-3 px-4 py-3.5">
+						<div class="flex min-w-0 items-center gap-3">
+							<span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-tray">
+								<PlotStages stage={stage[farm.tier]} size={26} />
 							</span>
 							<div class="min-w-0">
-								<p class="text-sm font-medium capitalize">
+								<p class="text-sm font-semibold capitalize">
 									{farm.tier.toUpperCase()}
-									<span class="num ml-1 text-xs text-moss-500">day {farm.day}/{farm.days}</span>
+									<span class="num ml-1 text-xs font-normal text-ink-400">day {farm.day}/{farm.days}</span>
 								</p>
-								<p class="flex items-center gap-1 text-xs text-moss-500">
+								<p class="flex items-center gap-1 text-xs text-ink-400">
 									<Icon name="clock" size={10} />
 									{#if farm.nextPayoutAt}
 										in <Countdown target={farm.nextPayoutAt} />
@@ -178,13 +199,13 @@
 										settling
 									{/if}
 								</p>
-								<div class="mt-1.5 h-1 w-full max-w-40 overflow-hidden rounded-full bg-ink-800">
-									<div class="grow-bar h-full rounded-full bg-mint-500/70" style="width: {progress}%"></div>
+								<div class="hatch mt-2 h-2 w-full max-w-44 overflow-hidden rounded-full bg-tray">
+									<div class="grow-bar h-full rounded-full bg-lime-500" style="width: {progress}%"></div>
 								</div>
 							</div>
 						</div>
-						<p class="num shrink-0 text-sm font-semibold text-mint-400">
-							{money(farm.daily)}<span class="text-[10px] font-normal text-moss-500">/d</span>
+						<p class="num shrink-0 text-right text-sm font-semibold text-forest-600">
+							{money(farm.daily)}<span class="text-[10px] font-normal text-ink-400">/d</span>
 						</p>
 					</li>
 				{/each}
@@ -194,33 +215,33 @@
 
 	<a
 		href="/invite"
-		class="pressable enter panel card flex items-center justify-between gap-3 p-4 hover:border-mint-500/40"
+		class="pressable enter panel card flex items-center justify-between gap-3 p-4 hover:border-forest-300"
 	>
 		<div class="flex items-center gap-3">
-			<span class="grid h-9 w-9 place-items-center rounded-lg bg-ink-800 text-mint-400">
-				<Icon name="users" size={17} />
+			<span class="grid h-10 w-10 place-items-center rounded-xl bg-honey-100 text-honey-600">
+				<Icon name="users" size={18} />
 			</span>
 			<div>
 				<p class="text-sm font-semibold">Invite a friend</p>
-				<p class="text-xs text-moss-500">Earn {data.referralPercent} of every farm they buy.</p>
+				<p class="text-xs text-ink-400">Earn {data.referralPercent} of every farm they buy.</p>
 			</div>
 		</div>
-		<Icon name="chevron-right" size={16} class="text-moss-600" />
+		<Icon name="chevron-right" size={17} class="text-ink-300" />
 	</a>
 
 	{#if canCashOut}
 		<a
 			href="/wallet"
-			class="enter-fade flex items-center gap-2 rounded-xl border border-mint-500/30 bg-mint-500/[0.07] px-4 py-2.5 text-sm text-mint-400 hover:bg-mint-500/[0.11]"
+			class="enter-fade flex items-center gap-2 rounded-2xl border border-forest-200 bg-forest-100 px-4 py-3 text-sm font-semibold text-forest-700 hover:border-forest-300"
 		>
-			<Icon name="check-circle" size={15} />
+			<Icon name="check-circle" size={16} />
 			{money(liquid)} ready to cash out
 		</a>
 	{:else if data.withdrawal.open}
 		<p
-			class="enter-fade flex items-center gap-2 rounded-xl border border-amber-450/30 bg-amber-450/[0.07] px-4 py-2.5 text-sm text-amber-450"
+			class="enter-fade flex items-center gap-2 rounded-2xl border border-honey-300 bg-honey-100 px-4 py-3 text-sm font-semibold text-honey-600"
 		>
-			<Icon name="clock" size={15} />
+			<Icon name="clock" size={16} />
 			Payout of {money(data.withdrawal.open.amount)} in review · from {data.withdrawal.open.source}
 		</p>
 	{/if}

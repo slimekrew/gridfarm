@@ -1,27 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="EarnValley">
   <defs>
     <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#4ade9a"/>
-      <stop offset="1" stop-color="#17945f"/>
+      <stop offset="0" stop-color="#0b6b4a"/>
+      <stop offset="1" stop-color="#04261c"/>
     </linearGradient>
   </defs>
-
-  <rect width="512" height="512" rx="116" fill="url(#tile)"/>
-
-  <!-- low sun, slightly behind the sprout -->
-  <circle cx="352" cy="176" r="46" fill="#e8b352" opacity="0.9"/>
-
-  <!-- furrows: three curves converging toward the sprout -->
-  <g fill="none" stroke="#08110d" stroke-opacity="0.32" stroke-width="12" stroke-linecap="round">
-    <path d="M96 356c74-16 122-24 160-24s86 8 160 24"/>
-    <path d="M112 404c68-14 108-20 144-20s76 6 144 20" stroke-opacity="0.22"/>
-    <path d="M136 448c56-10 88-14 120-14s64 4 120 14" stroke-opacity="0.14"/>
-  </g>
-
-  <!-- sprout -->
-  <g stroke="#08110d" stroke-width="16" stroke-linecap="round" fill="none">
-    <path d="M256 372V214"/>
-  </g>
-  <path d="M256 268c-52 0-84-30-84-84 48 0 84 30 84 84Z" fill="#08110d" fill-opacity="0.86"/>
-  <path d="M256 316c52 0 86-32 86-88-50 0-86 32-86 88Z" fill="#08110d" fill-opacity="0.62"/>
+  <rect width="512" height="512" rx="132" fill="url(#tile)"/>
+  <path d="M32 392c80-51 152-51 224 0s144 51 224 0v120H32V392Z" fill="#dcf3e7" fill-opacity="0.92"/>
+  <path d="M256 384V168" stroke="#c4ef4f" stroke-width="45" stroke-linecap="round"/>
+  <path d="M256 248c0-83-66-133-150-133 0 83 66 133 150 133Z" fill="#c4ef4f"/>
+  <path d="M256 312c0-67 54-112 134-112 0 67-54 112-134 112Z" fill="#e2f895"/>
+  <circle cx="390" cy="144" r="38" fill="#ffffff" fill-opacity="0.92"/>
 </svg>

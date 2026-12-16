@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
-	 * Compact empty-state art. One file, four scenes, all flat vector and all
-	 * sized to sit beside a single line of copy instead of in a 200px hole.
+	 * Compact empty-state art. Four flat two-tone scenes that sit beside a
+	 * single line of copy on a white card.
 	 */
 	let {
 		scene = 'plot',
@@ -25,54 +25,33 @@
 	focusable="false"
 >
 	{#if scene === 'plot'}
-		<!-- bare soil, one dry seed hole, a watering can waiting -->
-		<path d="M8 44h40" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.5" stroke-linecap="round" />
-		<ellipse cx="26" cy="46" rx="18" ry="4" fill="currentColor" fill-opacity="0.06" />
-		<circle cx="20" cy="43" r="2.4" stroke="currentColor" stroke-opacity="0.4" stroke-width="1.4" />
-		<circle cx="32" cy="44" r="2.4" stroke="currentColor" stroke-opacity="0.25" stroke-width="1.4" />
-		<path
-			d="M42 34h11v12H42V34Z"
-			fill="currentColor"
-			fill-opacity="0.1"
-			stroke="currentColor"
-			stroke-opacity="0.45"
-			stroke-width="1.4"
-			stroke-linejoin="round"
-		/>
-		<path d="M42 37l-6-5" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.4" stroke-linecap="round" />
-		<path d="M47 34V29h5" stroke="currentColor" stroke-opacity="0.4" stroke-width="1.4" stroke-linecap="round" />
+		<!-- bare plot: soil mound and a waiting watering can -->
+		<rect x="4" y="8" width="56" height="48" rx="16" fill="#f2f9f5" />
+		<path d="M10 44c6-6 12-8 20-8s14 2 20 8H10Z" fill="#a6dfc2" />
+		<circle cx="22" cy="42" r="2.6" fill="#86b22a" />
+		<circle cx="32" cy="43" r="2.6" fill="#c4ef4f" />
+		<path d="M38 30h12v14H38V30Z" fill="#10855c" rx="2" />
+		<path d="M38 33l-6-4" stroke="#10855c" stroke-width="2.4" stroke-linecap="round" />
+		<path d="M44 30v-4h5" stroke="#10855c" stroke-width="2.4" stroke-linecap="round" />
 	{:else if scene === 'coins'}
-		<!-- a pouch with the drawstring open and nothing in it -->
-		<path
-			d="M22 26c0-4 4-7 10-7s10 3 10 7l6 16c2 5-2 9-7 9H23c-5 0-9-4-7-9l6-16Z"
-			fill="currentColor"
-			fill-opacity="0.08"
-			stroke="currentColor"
-			stroke-opacity="0.45"
-			stroke-width="1.5"
-			stroke-linejoin="round"
-		/>
-		<path d="M22 26c4 3 16 3 20 0" stroke="currentColor" stroke-opacity="0.5" stroke-width="1.5" stroke-linecap="round" />
-		<circle cx="32" cy="40" r="4" stroke="currentColor" stroke-opacity="0.4" stroke-width="1.4" />
-		<path d="M32 38v4" stroke="currentColor" stroke-opacity="0.4" stroke-width="1.4" stroke-linecap="round" />
+		<!-- empty pouch, drawstring open -->
+		<rect x="4" y="8" width="56" height="48" rx="16" fill="#fdf3da" />
+		<path d="M20 28c0-4 5-7 12-7s12 3 12 7l4 12c1.5 5-2 9-7 9H23c-5 0-8.5-4-7-9l4-12Z" fill="#f6d58b" />
+		<path d="M20 28c5 3 19 3 24 0" stroke="#d99c2b" stroke-width="2" stroke-linecap="round" />
+		<circle cx="32" cy="40" r="4.5" fill="none" stroke="#a8751a" stroke-width="2.2" />
+		<path d="M32 38v4" stroke="#a8751a" stroke-width="2.2" stroke-linecap="round" />
 	{:else if scene === 'friends'}
-		<!-- two outlines, one filled: a seat that is still open -->
-		<circle cx="24" cy="26" r="6" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.5" />
-		<path d="M14 44c0-6 4.5-10 10-10s10 4 10 10" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.5" stroke-linecap="round" />
-		<circle cx="43" cy="28" r="5" stroke="currentColor" stroke-opacity="0.25" stroke-width="1.5" stroke-dasharray="3 4" />
-		<path d="M36 44c0-5 3-8.5 7-8.5S50 39 50 44" stroke="currentColor" stroke-opacity="0.25" stroke-width="1.5" stroke-dasharray="3 4" stroke-linecap="round" />
+		<!-- one filled seat, one dashed seat still open -->
+		<rect x="4" y="8" width="56" height="48" rx="16" fill="#f2f9f5" />
+		<circle cx="24" cy="26" r="6.5" fill="#10855c" />
+		<path d="M13 45c0-6.5 5-11 11-11s11 4.5 11 11H13Z" fill="#10855c" />
+		<circle cx="43" cy="28" r="6" fill="none" stroke="#86b22a" stroke-width="2.4" stroke-dasharray="4 4" />
+		<path d="M34 45c0-5.5 4-9.5 9-9.5s9 4 9 9.5" fill="none" stroke="#86b22a" stroke-width="2.4" stroke-dasharray="4 4" stroke-linecap="round" />
 	{:else}
-		<!-- an empty tray: nothing sent yet -->
-		<path
-			d="M14 32h36l-4 14H18l-4-14Z"
-			fill="currentColor"
-			fill-opacity="0.08"
-			stroke="currentColor"
-			stroke-opacity="0.45"
-			stroke-width="1.5"
-			stroke-linejoin="round"
-		/>
-		<path d="M24 26l4-6h8l4 6" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.5" stroke-linecap="round" />
-		<path d="M14 32c6-2 30-2 36 0" stroke="currentColor" stroke-opacity="0.3" stroke-width="1.3" />
+		<!-- empty tray, nothing sent yet -->
+		<rect x="4" y="8" width="56" height="48" rx="16" fill="#f2f9f5" />
+		<path d="M14 32h36l-4 14H18l-4-14Z" fill="#a6dfc2" />
+		<path d="M24 30l4-8h8l4 8" fill="none" stroke="#10855c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+		<path d="M14 32c6-2 30-2 36 0" stroke="#5fc296" stroke-width="2" stroke-linecap="round" />
 	{/if}
 </svg>

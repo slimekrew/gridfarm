@@ -13,12 +13,12 @@
 
 {#if !data.bindingsReady}
 	<div class="min-h-dvh grid place-items-center p-6">
-		<div class="max-w-md rounded-[20px] border border-amber-450/40 bg-amber-450/5 p-6">
-			<p class="text-sm font-semibold text-amber-450">No database binding</p>
-			<p class="mt-2 text-sm text-moss-300">
-				The D1 binding <code class="rounded bg-ink-800 px-1">DB</code> is missing. Run
-				<code class="rounded bg-ink-800 px-1">npm run dev</code> (which starts workerd and the local D1), or
-				check <code class="rounded bg-ink-800 px-1">wrangler.jsonc</code>.
+		<div class="max-w-md rounded-[20px] border border-honey-300 bg-card p-6 shadow-[0_16px_36px_-26px_rgba(4,38,28,0.4)]">
+			<p class="text-sm font-semibold text-honey-600">No database binding</p>
+			<p class="mt-2 text-sm text-ink-500">
+				The D1 binding <code class="rounded bg-tray px-1">DB</code> is missing. Run
+				<code class="rounded bg-tray px-1">npm run dev</code> (which starts workerd and the local D1), or
+				check <code class="rounded bg-tray px-1">wrangler.jsonc</code>.
 			</p>
 		</div>
 	</div>
