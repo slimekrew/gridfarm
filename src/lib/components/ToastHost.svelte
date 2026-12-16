@@ -62,6 +62,9 @@
 				class="toast-bar absolute inset-x-0 bottom-0 h-1 {t.bar}"
 				style="animation-duration: {item.duration}ms"
 				aria-hidden="true"
+				onanimationend={(event) => {
+					if (event.animationName === 'toast-drain') dismissToast(item.id);
+				}}
 			></span>
 		</div>
 	{/each}

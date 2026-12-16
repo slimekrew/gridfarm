@@ -274,7 +274,6 @@
 		>
 			<Brand size="sm" />
 			<p class="num">Fixed daily output per tier. Totals shown over the full term.</p>
-			<p>Illustrations: unDraw · Crop emoji: Twemoji (CC-BY 4.0)</p>
 		</div>
 	</footer>
 </div>
