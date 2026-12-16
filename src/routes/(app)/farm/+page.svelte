@@ -246,6 +246,7 @@
 					</div>
 				</div>
 				<Dialog.Close
+					type="button"
 					aria-label="Close"
 					class="pressable grid h-8 w-8 shrink-0 place-items-center rounded-full bg-tray text-ink-500 hover:text-ink-900"
 				>
@@ -299,6 +300,7 @@
 			<form method="POST" action="?/buy" class="mt-4 flex gap-2" onsubmit={handleSubmit}>
 				<input type="hidden" name="tier" value={selected} />
 				<Dialog.Close
+					type="button"
 					class="pressable flex-1 rounded-full border border-line-strong px-4 py-3 text-sm font-semibold text-ink-600 hover:bg-tray"
 				>
 					Cancel

@@ -1,7 +1,7 @@
 <script module lang="ts">
-	// Module state lives for the duration of the browser page load: SPA navigation
-	// away from /dashboard and back does not re-open the dialog; a full reload does.
-	let shownThisLoad = false;
+	// Page-load guard lives on window, not just module scope: SPA navigation to
+	// and from /dashboard must never re-open it; a real document load resets it.
+	const SHOWN_KEY = '__earnvalleyPopupShown';
 </script>
 
 <script lang="ts">
@@ -18,8 +18,8 @@
 	$effect(() => {
 		if (decided) return;
 		decided = true;
-		if (!popup.enabled || shownThisLoad) return;
-		shownThisLoad = true;
+		if (!popup.enabled || (window as unknown as Record<string, boolean>)[SHOWN_KEY]) return;
+		(window as unknown as Record<string, boolean>)[SHOWN_KEY] = true;
 		open = true;
 	});
 
