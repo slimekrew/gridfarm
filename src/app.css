@@ -254,6 +254,12 @@
 }
 
 /* Bottom bar drains toward the left start; toast is dismissed at zero. */
+@keyframes border-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
 @keyframes toast-drain {
 	from {
 		transform: scaleX(1);
@@ -332,6 +338,41 @@
 		transform-origin: left center;
 		animation: grow-x 0.7s var(--ease-out-quint) both;
 		animation-delay: 140ms;
+	}
+
+	/* Working slot: a conic highlight sweeps the rim behind an inset surface. */
+	.slot-active {
+		position: relative;
+		overflow: hidden;
+		border-color: transparent;
+	}
+	.slot-active::before {
+		content: '';
+		position: absolute;
+		left: 50%;
+		top: 50%;
+		width: 250%;
+		aspect-ratio: 1;
+		translate: -50% -50%;
+		background: conic-gradient(
+			from 0deg,
+			transparent 0deg 260deg,
+			var(--color-lime-300) 320deg,
+			var(--color-forest-500) 345deg,
+			transparent 360deg
+		);
+		animation: border-spin 3.6s linear infinite;
+	}
+	.slot-active::after {
+		content: '';
+		position: absolute;
+		inset: 1.5px;
+		border-radius: calc(1rem - 1.5px);
+		background: var(--color-forest-100);
+	}
+	.slot-active > * {
+		position: relative;
+		z-index: 1;
 	}
 
 	.float {

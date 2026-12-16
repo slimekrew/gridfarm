@@ -111,17 +111,11 @@
 						{#if filled}
 							{@const farm = tierFarms[i]}
 							<div
-								class="enter-pop flex min-h-[8.75rem] flex-col rounded-2xl border border-forest-200 bg-forest-100 p-3"
+								class="enter-pop slot-active flex min-h-[8.75rem] flex-col rounded-2xl border border-forest-200 bg-forest-100 p-3"
 								style="--d:{i * 40}ms"
 							>
-								<div class="flex items-start justify-between gap-2">
+								<div class="flex items-start">
 									<PlotStages stage={stage[tier.id]} size={44} />
-									<span
-										class="inline-flex items-center gap-1 rounded-full bg-card px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-forest-700 ring-1 ring-forest-200"
-									>
-										<span class="h-1.5 w-1.5 rounded-full bg-forest-500"></span>
-										live
-									</span>
 								</div>
 								<div class="mt-auto pt-2">
 									<p class="text-[11px] leading-tight text-ink-500">
@@ -135,13 +129,19 @@
 							<button
 								type="button"
 								onclick={() => pick(tier.id)}
-								aria-label="Plant a {tier.name} farm for {money(tier.price)}"
-								class="pressable group flex min-h-[8.75rem] flex-col justify-between rounded-2xl border border-dashed border-line-strong bg-tray p-3 text-left hover:border-forest-400 hover:bg-forest-100"
+								aria-label="Purchase a {tier.name} slot for {money(tier.price)}"
+								class="pressable group flex min-h-[8.75rem] flex-col items-start justify-between gap-2 rounded-2xl border border-dashed border-line-strong bg-tray p-3 text-left hover:border-forest-400 hover:bg-forest-100"
 							>
-								<span class="grid h-10 w-10 place-items-center rounded-xl bg-card text-forest-600 ring-1 ring-line transition group-hover:bg-forest-600 group-hover:text-white">
-									<Icon name="plus" size={18} stroke={2.2} />
+								<span class="grid h-9 w-9 place-items-center rounded-xl bg-card text-forest-600 ring-1 ring-line transition group-hover:bg-forest-600 group-hover:text-white">
+									<Icon name="plus" size={17} stroke={2.2} />
 								</span>
-								<span class="num block text-base font-bold text-ink-700">{money(tier.price)}</span>
+								<span class="block w-full">
+									<span class="block text-[11px] font-semibold text-ink-500">Purchase slot</span>
+									<span class="num block text-base font-bold leading-tight text-ink-800">{money(tier.price)}</span>
+									<span class="block pt-0.5 text-[11px] leading-tight text-ink-500">
+										Earn <span class="num font-semibold text-forest-600">{money(tier.daily)}</span> per day
+									</span>
+								</span>
 							</button>
 						{/if}
 					{/each}
@@ -193,9 +193,11 @@
 					<dt class="text-ink-500">Total output</dt>
 					<dd class="num font-semibold">{money(selectedTier.total)}</dd>
 				</div>
-				<div class="mt-1 flex justify-between border-t border-dashed border-line-strong pt-3">
-					<dt class="font-semibold">You pay</dt>
-					<dd class="num text-base font-bold">{money(selectedTier.price)}</dd>
+				<div class="mt-1 flex items-center justify-between border-t border-dashed border-line-strong pt-3">
+					<dt class="font-semibold">You receive</dt>
+					<dd class="num text-base font-bold">
+						{money(selectedTier.daily)}<span class="font-semibold text-ink-400">/day</span>
+					</dd>
 				</div>
 			</dl>
 
