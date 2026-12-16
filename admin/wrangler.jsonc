@@ -1,0 +1,30 @@
+{
+	"$schema": "../node_modules/wrangler/config-schema.json",
+	"name": "gridfarm-admin",
+	"compatibility_date": "2026-12-14",
+	"compatibility_flags": ["nodejs_compat"],
+	"workers_dev": true,
+	"observability": {
+		"enabled": true,
+		"traces": {
+			"enabled": true,
+			"head_sampling_rate": 0.1
+		}
+	},
+	"assets": {
+		"directory": ".svelte-kit/cloudflare/client",
+		"binding": "ASSETS"
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "gridfarm",
+			"database_id": "6fd6aeec-c255-4ce0-bfcb-27e51a6a3f4a",
+			"migrations_dir": "../migrations"
+		}
+	],
+	"vars": {
+		"PUBLIC_APP_NAME": "EarnValley Admin",
+		"PUBLIC_APP_URL": "https://earnvalley.xyz"
+	}
+}

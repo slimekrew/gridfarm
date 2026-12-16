@@ -35,6 +35,8 @@
 		}
 	],
 	"vars": {
-		"PUBLIC_APP_NAME": "EarnValley"
+		"PUBLIC_APP_NAME": "EarnValley",
+		"PUBLIC_APP_URL": "https://earnvalley.xyz",
+		"PUBLIC_ADMIN_URL": "https://admin.earnvalley.xyz"
 	}
 }

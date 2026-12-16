@@ -34,8 +34,8 @@
 		{ href: '/wallet', label: 'Wallet', icon: 'wallet' as const },
 		{ href: '/invite', label: 'Invite', icon: 'users' as const },
 		data.user.isAdmin
-			? { href: '/admin', label: 'Payouts', icon: 'shield' as const }
-			: { href: '/wallet', label: 'Cash out', icon: 'send' as const }
+			? { href: data.adminUrl, label: 'Payouts', icon: 'shield' as const, external: true }
+			: { href: '/wallet', label: 'Cash out', icon: 'send' as const, external: false }
 	]);
 </script>
 
@@ -135,6 +135,7 @@
 			<a
 				href={tile.href}
 				onclick={tile.label === 'Cash out' ? guardCashOut : undefined}
+				rel={tile.external ? 'external' : undefined}
 				class="pressable flex flex-col items-center gap-2 rounded-xl px-2 py-3 text-ink-700 hover:bg-tray"
 			>
 				<span class="grid h-11 w-11 place-items-center rounded-xl bg-tray text-forest-600">

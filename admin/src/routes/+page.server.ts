@@ -1,13 +1,14 @@
-import { error, fail } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { adminAdvance, adminQueue, runDailyTick } from '#lib/server/engine';
 import { db as getDb } from '#lib/server/bindings';
 
 export const load: PageServerLoad = async ({ locals }) => {
-	if (!locals.user?.isAdmin) error(403, 'Admins only');
+	if (!locals.user) redirect(303, '/login');
+	if (!locals.user.isAdmin) error(403, 'Admins only');
 	const db = getDb();
 
-	const [queue] = await Promise.all([adminQueue(db)]);
+	const queue = await adminQueue(db);
 	const totals = queue.reduce(
 		(acc: { count: number; gross: number; net: number; review: number }, row) => {
 			acc.count += 1;

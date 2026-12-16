@@ -10,6 +10,9 @@
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"deploy": "npm run build && wrangler deploy",
+		"admin:check": "npm --prefix admin run check",
+		"admin:build": "npm --prefix admin run build",
+		"admin:deploy": "npm --prefix admin run deploy",
 		"db:migrate:local": "wrangler d1 migrations apply DB --local",
 		"db:migrate:remote": "wrangler d1 migrations apply DB --remote",
 		"db:seed:local": "wrangler d1 execute DB --local --file=./seed.sql"

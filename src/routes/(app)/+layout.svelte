@@ -15,11 +15,7 @@
 		{ href: '/invite', label: 'Invite', icon: 'users' as const }
 	];
 
-	const nav = $derived(
-		data.user.isAdmin
-			? [...baseNav, { href: '/admin', label: 'Payouts', icon: 'shield' as const }]
-			: baseNav
-	);
+	const nav = baseNav;
 	const mobileNav = baseNav;
 
 	// Farm income lives in the header, once. Page headlines carry the rest.

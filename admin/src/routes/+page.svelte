@@ -3,6 +3,7 @@
 	import { money, shortDateTime } from '#lib/format';
 	import { toast } from '#lib/toast.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import Brand from '#lib/components/Brand.svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -21,10 +22,42 @@
 </script>
 
 <svelte:head>
-	<title>Payout desk — EarnValley</title>
+	<title>Payout desk — EarnValley Admin</title>
 </svelte:head>
 
-<div class="mx-auto max-w-5xl space-y-5 px-4 py-6">
+<header class="sticky top-0 z-30 border-b border-line/80 bg-canvas/85 backdrop-blur-xl">
+	<div class="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-2.5">
+		<div class="flex items-center gap-3">
+			<Brand href="/" size="sm" />
+			<span class="hidden rounded-full border border-honey-300 bg-honey-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-honey-600 sm:inline">
+				Admin
+			</span>
+		</div>
+		<div class="flex items-center gap-1.5">
+			{#if data.email}
+				<span class="hidden text-xs font-medium text-ink-400 md:inline">{data.email}</span>
+			{/if}
+			<a
+				href={data.appUrl + '/dashboard'}
+				class="pressable inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-card px-3.5 py-2 text-xs font-semibold text-ink-700 hover:border-forest-400"
+			>
+				<Icon name="grid" size={14} class="text-ink-400" />
+				Back to app
+			</a>
+			<form method="POST" action="/logout">
+				<button
+					class="pressable inline-flex items-center gap-1.5 rounded-full p-2 text-ink-400 hover:bg-card hover:text-ink-900"
+					type="submit"
+					aria-label="Log out"
+				>
+					<Icon name="logout" size={16} />
+				</button>
+			</form>
+		</div>
+	</div>
+</header>
+
+<main class="mx-auto max-w-5xl space-y-5 px-4 py-6">
 	<div class="flex flex-wrap items-center justify-between gap-3">
 		<div>
 			<h1 class="flex items-center gap-2.5 text-2xl">
@@ -38,13 +71,6 @@
 				<span class="num font-medium text-ink-700">₱20,000</span> is flagged for review.
 			</p>
 		</div>
-		<a
-			href="/dashboard"
-			class="pressable inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-card px-4 py-2.5 text-sm font-semibold text-ink-700 hover:border-forest-400"
-		>
-			<Icon name="grid" size={15} class="text-ink-400" />
-			Back to app
-		</a>
 	</div>
 
 	<div class="grid gap-3 sm:grid-cols-4">
@@ -201,4 +227,4 @@
 			</ul>
 		{/if}
 	</div>
-</div>
+</main>
