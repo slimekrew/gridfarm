@@ -44,11 +44,11 @@
 			class="toast-in pointer-events-auto relative w-full overflow-hidden rounded-xl border {t.box} p-3 pr-9 shadow-[0_18px_36px_-18px_rgba(4,38,28,0.45)]"
 			role={item.kind === 'error' ? 'alert' : 'status'}
 		>
-			<div class="flex items-start gap-2.5">
+			<div class="flex items-center gap-2.5">
 				<span class="grid h-7 w-7 shrink-0 place-items-center rounded-lg {t.icon}">
 					<Icon name={t.glyph} size={14} stroke={2.1} />
 				</span>
-				<p class="pt-1 text-sm font-medium leading-snug text-ink-800">{item.message}</p>
+				<p class="text-sm font-medium leading-snug text-ink-800">{item.message}</p>
 			</div>
 			<button
 				type="button"

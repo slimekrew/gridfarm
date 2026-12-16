@@ -9,10 +9,17 @@
 	let { data }: { data: PageData } = $props();
 
 	function guardCashOut(event: MouseEvent) {
-		if (!data.withdrawal.hasFarm || earned < data.withdrawMin) {
-			event.preventDefault();
-			toast('error', 'Please plant a farm first and get atleast ₱100 to withdraw.');
-		}
+		const hasFarm = data.withdrawal.hasFarm;
+		const enough = earned >= data.withdrawMin;
+		if (hasFarm && enough) return;
+		event.preventDefault();
+		const message =
+			!hasFarm && !enough
+				? `Please plant a farm first and earn at least ${money(data.withdrawMin)} to withdraw.`
+				: !enough
+					? `You need at least ${money(data.withdrawMin)} earned to withdraw.`
+					: 'Please plant a farm first to withdraw.';
+		toast('error', message);
 	}
 
 	const account = $derived(data.account);
