@@ -23,10 +23,22 @@ export const load: PageServerLoad = async ({ locals }) => {
 		ledger,
 		withdraw: WITHDRAW,
 		gcash: locals.user!.gcash,
-		gcashLocked: locals.user!.gcashLocked,
+		payoutLocked: Boolean(state.open),
 		payoutName: locals.user!.payoutName
 	};
 };
+
+/** True while a payout is REQUESTED or PROCESSING and the destination must not move. */
+async function hasOpenPayout(db: ReturnType<typeof getDb>, userId: string): Promise<boolean> {
+	const open = await db
+		.prepare(
+			`SELECT 1 AS n FROM withdrawals
+			 WHERE user_id = ? AND status IN ('REQUESTED', 'PROCESSING') LIMIT 1`
+		)
+		.bind(userId)
+		.first<{ n: number }>();
+	return Boolean(open);
+}
 
 function cleanPayoutName(raw: string): string | null {
 	const collapsed = raw.replace(/\s+/g, ' ').trim();
@@ -57,22 +69,13 @@ export const actions: Actions = {
 			});
 		}
 
-		const row = await db
-			.prepare('SELECT gcash_number, gcash_locked, payout_name FROM users WHERE id = ?')
-			.bind(locals.user!.id)
-			.first<{ gcash_number: string | null; gcash_locked: number; payout_name: string | null }>();
-		if (!row) return fail(400, { error: 'Account not found.', intent: 'payout' });
-
-		const locked = row.gcash_locked === 1;
-		if (locked && row.gcash_number && row.gcash_number !== gcash) {
-			return fail(400, {
-				error: 'GCash number is locked after your first payout request.',
-				intent: 'payout'
-			});
+		if (!(await db.prepare('SELECT 1 FROM users WHERE id = ?').bind(locals.user!.id).first())) {
+			return fail(400, { error: 'Account not found.', intent: 'payout' });
 		}
-		if (locked && row.payout_name && row.payout_name !== payoutName) {
+
+		if (await hasOpenPayout(db, locals.user!.id)) {
 			return fail(400, {
-				error: 'Account name is locked after your first payout request.',
+				error: 'Payout details are locked while a payout is in progress.',
 				intent: 'payout'
 			});
 		}
@@ -108,15 +111,6 @@ export const actions: Actions = {
 
 		const result = await requestWithdrawal(db, locals.user!.id, amount, destination, source);
 		if (!result.ok) return fail(400, { error: result.error, intent: 'withdraw' });
-
-		// Lock the payout destination on the first request. A stolen session must not
-		// be able to redirect a wallet that already has history behind it.
-		await db
-			.prepare('UPDATE users SET gcash_number = ?, gcash_locked = 1 WHERE id = ? AND gcash_locked = 0')
-			.bind(destination, locals.user!.id)
-			.run();
-
-		locals.user!.gcashLocked = true;
 
 		return { requested: result.data.net, fee: result.data.fee, amount };
 	},

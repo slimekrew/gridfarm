@@ -85,10 +85,10 @@
 					Payout details
 				</h2>
 				<p class="mt-1.5 text-sm text-ink-500">
-					<strong class="font-semibold text-ink-700">GCash only</strong> — bank accounts and other e-wallets are not supported. Your GCash number and account name are used for cash-outs and lock after your first payout request.
+					<strong class="font-semibold text-ink-700">GCash only</strong> — bank accounts and other e-wallets are not supported. Your GCash number and account name are used for cash-outs and lock while a payout is in progress.
 				</p>
 			</div>
-			{#if data.gcashLocked}
+			{#if data.payoutLocked}
 				<span class="inline-flex items-center gap-1 rounded-full bg-honey-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-honey-600">
 					<Icon name="lock" size={10} />
 					locked
@@ -105,7 +105,7 @@
 					autocomplete="tel"
 					required
 					value={data.gcash ?? ''}
-					readonly={data.gcashLocked}
+					readonly={data.payoutLocked}
 					class="w-full rounded-xl border border-line-strong bg-tray px-4 py-3 text-base tracking-wide transition focus:border-forest-500 focus:ring-4 focus:ring-forest-500/15 read-only:opacity-60"
 					placeholder="09171234567"
 				/>
@@ -118,24 +118,24 @@
 					autocomplete="name"
 					required
 					value={data.payoutName ?? ''}
-					readonly={data.gcashLocked && Boolean(data.payoutName)}
+					readonly={data.payoutLocked}
 					class="w-full rounded-xl border border-line-strong bg-tray px-4 py-3 text-base transition focus:border-forest-500 focus:ring-4 focus:ring-forest-500/15 read-only:opacity-60"
 					placeholder="Juan Dela Cruz"
 				/>
 			</label>
 			<button
 				type="submit"
-				disabled={data.gcashLocked && Boolean(data.payoutName)}
+				disabled={data.payoutLocked}
 				class="pressable inline-flex items-center justify-center gap-1.5 rounded-full bg-forest-700 px-4 py-3 text-sm font-bold text-white hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
 			>
 				<Icon name="check" size={14} />
 				Save details
 			</button>
 		</form>
-		{#if data.gcashLocked}
+		{#if data.payoutLocked}
 			<p class="mt-2.5 flex items-center gap-1.5 text-xs font-medium text-honey-600">
 				<Icon name="lock" size={12} />
-				Payout details are locked after your first payout request.
+				Payout details are locked while a payout request is in progress. You can edit them again once it finishes or is cancelled.
 			</p>
 		{/if}
 	</section>
