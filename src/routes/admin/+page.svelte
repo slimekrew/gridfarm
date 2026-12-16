@@ -124,12 +124,7 @@
 									<span class="rounded-full bg-tray px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-ink-500">
 										{row.status.toLowerCase()}
 									</span>
-									<span
-										class="rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider {row.source ===
-										'credit'
-											? 'border-honey-300 bg-honey-100 text-honey-600'
-											: 'border-forest-200 bg-forest-100 text-forest-700'}"
-									>
+									<span class="rounded-full border border-line-strong bg-tray px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-ink-500">
 										{row.source}
 									</span>
 									{#if row.review}

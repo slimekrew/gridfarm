@@ -22,8 +22,8 @@
 	);
 	const mobileNav = baseNav;
 
-	// Top-up money lives in the header, once. Farm income is the page headline.
-	const credit = $derived(data.account?.credit ?? 0);
+	// Farm income lives in the header, once. Page headlines carry the rest.
+	const earned = $derived(data.account?.earned ?? 0);
 	const path = $derived(page.url.pathname);
 	const busy = $derived(Boolean(navigating?.to));
 	const desktopIndex = $derived(nav.findIndex((item) => item.href === path));
@@ -79,13 +79,13 @@
 			<div class="flex items-center gap-1.5">
 				<a
 					href="/wallet"
-					aria-label="Credit balance: {money(credit)}"
-					class="pressable inline-flex items-center gap-1.5 rounded-full border border-line bg-card py-1.5 pl-2.5 pr-3 shadow-[0_6px_16px_-14px_rgba(4,38,28,0.5)] hover:border-honey-400"
+					aria-label="Earned balance: {money(earned)}"
+					class="pressable inline-flex items-center gap-1.5 rounded-full border border-line bg-card py-1.5 pl-2.5 pr-3 shadow-[0_6px_16px_-14px_rgba(4,38,28,0.5)] hover:border-forest-400"
 				>
-					<span class="grid h-5 w-5 place-items-center rounded-full bg-honey-200 text-honey-600">
-						<Icon name="banknote" size={11} stroke={2} />
+					<span class="grid h-5 w-5 place-items-center rounded-full bg-forest-100 text-forest-600">
+						<Icon name="coins" size={11} stroke={2} />
 					</span>
-					<span class="num text-xs font-semibold text-ink-900">{money(credit)}</span>
+					<span class="num text-xs font-semibold text-ink-900">{money(earned)}</span>
 				</a>
 				<form method="POST" action="/logout">
 					<button

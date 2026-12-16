@@ -32,9 +32,7 @@ export const actions: Actions = {
 		if (!result.ok) return fail(400, { error: result.error, tier });
 
 		return {
-			bought: tier,
-			fromCredit: result.data.fromCredit,
-			fromEarned: result.data.fromEarned
+			bought: tier
 		};
 	}
 };

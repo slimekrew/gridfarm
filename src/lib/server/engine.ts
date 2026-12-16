@@ -174,43 +174,16 @@ export async function accrueFarms(db: DB, userId?: string): Promise<AccrualSumma
 	return summary;
 }
 
-/** Adds top-up credit. Buys farms; never becomes withdrawable on its own. */
-export async function deposit(db: DB, userId: string, amount: number): Promise<Result<{ credit: number }>> {
-	if (!Number.isInteger(amount) || amount <= 0) return { ok: false, error: 'Enter a whole peso amount.' };
-	if (amount > 200_000) return { ok: false, error: 'Single top-up is capped at ₱200,000.' };
-
-	const now = Date.now();
-	await db.batch([
-		db
-			.prepare(
-				`UPDATE accounts SET available = available + ?, lifetime_deposited = lifetime_deposited + ?
-				 WHERE user_id = ?`
-			)
-			.bind(amount, amount, userId),
-		db
-			.prepare(
-				`INSERT INTO ledger (id, user_id, kind, amount, ref, note, created_at)
-				 VALUES (?, ?, 'DEPOSIT', ?, NULL, 'Top-up', ?)`
-			)
-			.bind(newId('led'), userId, amount, now)
-	]);
-
-	const account = await first<{ available: number }>(db, 'SELECT available FROM accounts WHERE user_id = ?', userId);
-	return { ok: true, data: { credit: account?.available ?? 0 } };
-}
-
 export interface PurchaseResult {
 	farms: number;
-	fromCredit: number;
-	fromEarned: number;
 	referralPaid: number;
 }
 
 /**
- * Buys one farm after the checkout has been paid. Top-ups are retired: the
- * payment provider callback is the future source of truth, and until that
- * lands the checkout step is simulated — the slot is granted without touching
- * either balance bucket. Referral commission still pays out normally.
+ * Buys one farm after the checkout has been paid. The payment provider
+ * callback is the future source of truth; until that lands the checkout step
+ * is simulated — the slot is granted without touching any balance. Referral
+ * commission still pays out normally.
  */
 export async function purchase(db: DB, userId: string, tierId: string): Promise<Result<PurchaseResult>> {
 	const tier = TIER_BY_ID[tierId as TierId];
@@ -259,7 +232,7 @@ export async function purchase(db: DB, userId: string, tierId: string): Promise<
 
 	return {
 		ok: true,
-		data: { farms: farms?.n ?? 0, fromCredit: 0, fromEarned: 0, referralPaid }
+		data: { farms: farms?.n ?? 0, referralPaid }
 	};
 }
 

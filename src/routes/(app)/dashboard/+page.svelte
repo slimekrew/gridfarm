@@ -9,9 +9,7 @@
 
 	const account = $derived(data.account);
 	const earned = $derived(account?.earned ?? 0);
-	const credit = $derived(account?.credit ?? 0);
-	const liquid = $derived(earned + credit);
-	const canCashOut = $derived(liquid >= data.withdrawMin && data.withdrawal.canRequest && data.withdrawal.hasFarm);
+	const canCashOut = $derived(earned >= data.withdrawMin && data.withdrawal.canRequest && data.withdrawal.hasFarm);
 	const empty = $derived(data.farms.length === 0);
 
 	const stage = { t1: 1, t2: 2, t3: 3, t4: 4 } as const;
@@ -89,7 +87,7 @@
 		</div>
 	</section>
 
-	<!-- Two figures, not three. Credit lives in the header; a third copy is clutter. -->
+	<!-- Two figures: daily output and next payout. -->
 	<div class="stagger grid grid-cols-2 gap-3">
 		<div class="panel p-4">
 			<div class="flex items-center justify-between">
@@ -243,7 +241,7 @@
 			class="enter-fade flex items-center gap-2 rounded-2xl border border-forest-200 bg-forest-100 px-4 py-3 text-sm font-semibold text-forest-700 hover:border-forest-300"
 		>
 			<Icon name="check-circle" size={16} />
-			{money(liquid)} ready to cash out
+			{money(earned)} ready to cash out
 		</a>
 	{:else if data.withdrawal.open}
 		<p

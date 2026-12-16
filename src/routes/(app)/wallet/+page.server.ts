@@ -30,7 +30,7 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const amount = Number(form.get('amount'));
 		const destination = String(form.get('destination') ?? '').trim();
-		const source = form.get('source') === 'credit' ? 'credit' : 'earned';
+		const source = 'earned' as const;
 
 		if (!/^09\d{9}$/.test(destination)) {
 			return fail(400, {

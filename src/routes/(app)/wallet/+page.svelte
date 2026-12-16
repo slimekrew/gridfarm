@@ -9,19 +9,14 @@
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
 	const earned = $derived(data.account?.earned ?? 0);
-	const credit = $derived(data.account?.credit ?? 0);
 
-	/** Which bucket is being cashed out. Both are cashable; the UI keeps them apart. */
-	let source = $state<'earned' | 'credit'>('earned');
 	let amount = $state<number>(WITHDRAW.min);
 
-	const available = $derived(source === 'earned' ? earned : credit);
-	const bucketLabel = $derived(source === 'earned' ? 'Earned' : 'Credit');
 	const fee = $derived(feeFor(amount || 0));
 	const net = $derived(netOf(amount || 0));
-	const short = $derived(Math.max(0, Math.min(available, data.withdraw.max)));
+	const short = $derived(Math.max(0, Math.min(earned, data.withdraw.max)));
 	const armable = $derived(
-		data.state.canRequest && data.state.hasFarm && available >= data.withdraw.min
+		data.state.canRequest && data.state.hasFarm && earned >= data.withdraw.min
 	);
 
 	const statusTone: Record<string, string> = {
@@ -40,7 +35,7 @@
 				`Payout requested — ${money(form.requested)} after the ${money(form.fee)} fee.`
 			);
 		} else if (form && 'cancelled' in form && form.cancelled) {
-			toast('info', 'Payout request cancelled — funds returned to their bucket.');
+			toast('info', 'Payout request cancelled — funds returned to your balance.');
 		}
 	});
 </script>
@@ -58,37 +53,22 @@
 				</span>
 				Wallet
 			</h1>
-			<p class="mt-1.5 text-sm text-ink-500">Farm income and payouts. Both buckets cash out.</p>
+			<p class="mt-1.5 text-sm text-ink-500">Farm income and payouts.</p>
 		</div>
 	</div>
 
-	<!-- Two buckets, two colours: emerald hero for farm income, white + honey for credit. -->
-	<div class="stagger grid gap-3 sm:grid-cols-2">
-		<div class="hero-card relative overflow-hidden rounded-[24px] p-5">
-			<div class="flex items-center justify-between">
-				<p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-white/65">Earned · farms &amp; invites</p>
-				<span class="grid h-8 w-8 place-items-center rounded-xl bg-white/10 text-lime-400">
-					<Icon name="coins" size={16} />
-				</span>
-			</div>
-			<p class="num mt-1.5 text-3xl font-semibold tracking-tight text-white">{money(earned)}</p>
-			<p class="num mt-1.5 text-xs text-white/65">
-				{money(data.account?.lifetimeEarned ?? 0)} all time · {money(data.account?.held ?? 0)} in review
-			</p>
+	<!-- Earned balance hero -->
+	<div class="hero-card relative overflow-hidden rounded-[24px] p-5">
+		<div class="flex items-center justify-between">
+			<p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-white/65">Earned · farms &amp; invites</p>
+			<span class="grid h-8 w-8 place-items-center rounded-xl bg-white/10 text-lime-400">
+				<Icon name="coins" size={16} />
+			</span>
 		</div>
-		<div class="panel relative overflow-hidden p-5">
-			<div class="flex items-center justify-between">
-				<p class="label">Credit · top-ups closed</p>
-				<span class="grid h-8 w-8 place-items-center rounded-xl bg-honey-100 text-honey-600">
-					<Icon name="bank" size={16} />
-				</span>
-			</div>
-			<p class="num mt-1.5 text-3xl font-semibold tracking-tight text-honey-600">{money(credit)}</p>
-			<p class="num mt-1.5 text-xs text-ink-400">
-				{money(data.account?.lifetimeDeposited ?? 0)} topped up · {money(data.account?.lifetimeWithdrawn ?? 0)}
-				paid out
-			</p>
-		</div>
+		<p class="num mt-1.5 text-3xl font-semibold tracking-tight text-white">{money(earned)}</p>
+		<p class="num mt-1.5 text-xs text-white/65">
+			{money(data.account?.lifetimeEarned ?? 0)} all time · {money(data.account?.held ?? 0)} in review
+		</p>
 	</div>
 
 	<div class="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
@@ -100,38 +80,6 @@
 				</span>
 				Cash out
 			</h2>
-
-			<!-- Source switch: the two buckets stay visually separate all the way down. -->
-			<div class="recessed mt-4 grid grid-cols-2 gap-1 p-1" role="group" aria-label="Payout source">
-				<button
-					type="button"
-					aria-pressed={source === 'earned'}
-					onclick={() => {
-						source = 'earned';
-						amount = Math.max(WITHDRAW.min, Math.min(earned, WITHDRAW.max));
-					}}
-					class="pressable rounded-xl px-3 py-2.5 text-left {source === 'earned'
-						? 'bg-forest-700 text-white shadow-[0_8px_18px_-12px_rgba(4,38,28,0.7)]'
-						: 'text-ink-500 hover:bg-card hover:text-ink-900'}"
-				>
-					<span class="block text-[10px] font-semibold uppercase tracking-[0.08em] {source === 'earned' ? 'text-white/65' : 'text-ink-400'}">Earned</span>
-					<span class="num text-sm font-semibold">{money(earned)}</span>
-				</button>
-				<button
-					type="button"
-					aria-pressed={source === 'credit'}
-					onclick={() => {
-						source = 'credit';
-						amount = Math.max(WITHDRAW.min, Math.min(credit, WITHDRAW.max));
-					}}
-					class="pressable rounded-xl px-3 py-2.5 text-left {source === 'credit'
-						? 'bg-honey-400 text-ink-950 shadow-[0_8px_18px_-12px_rgba(168,117,26,0.7)]'
-						: 'text-ink-500 hover:bg-card hover:text-ink-900'}"
-				>
-					<span class="block text-[10px] font-semibold uppercase tracking-[0.08em] {source === 'credit' ? 'text-ink-700' : 'text-ink-400'}">Credit</span>
-					<span class="num text-sm font-semibold">{money(credit)}</span>
-				</button>
-			</div>
 
 			<p class="mt-2.5 text-sm text-ink-500">
 				Min <span class="num font-medium text-ink-700">{money(data.withdraw.min)}</span> · max
@@ -162,9 +110,6 @@
 						<Icon name="clock" size={14} />
 						<span class="num">{money(data.state.open.amount)}</span> ·
 						{data.state.open.status.toLowerCase()}
-						<span class="rounded-full border border-line-strong bg-card px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-ink-500">
-							{data.state.open.source}
-						</span>
 					</p>
 					<p class="mt-1 text-xs text-ink-500">
 						Requested <span class="num">{shortDateTime(data.state.open.createdAt)}</span>.
@@ -187,15 +132,13 @@
 				</div>
 			{:else if !data.state.canRequest}
 				<p class="recessed mt-3 px-4 py-3 text-sm text-ink-500">{data.state.reason}</p>
-			{:else if available < data.withdraw.min}
+			{:else if earned < data.withdraw.min}
 				<p class="recessed mt-3 px-4 py-3 text-sm text-ink-500">
-					<span class="num font-semibold text-ink-800">{money(data.withdraw.min - available)}</span> more {bucketLabel.toLowerCase()}
+					<span class="num font-semibold text-ink-800">{money(data.withdraw.min - earned)}</span> more earned
 					to reach the minimum.
 				</p>
 			{:else}
 				<form method="POST" action="?/withdraw" class="mt-4 space-y-4">
-					<input type="hidden" name="source" value={source} />
-
 					<label class="block">
 						<span class="mb-1.5 block text-sm font-medium text-ink-700">Amount</span>
 						<div class="flex items-center gap-2 rounded-2xl border border-line-strong bg-tray px-3.5 transition focus-within:border-forest-500 focus-within:ring-4 focus-within:ring-forest-500/15">
@@ -271,16 +214,16 @@
 						class="pressable inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-teal-500 to-forest-500 px-4 py-3.5 text-base font-bold text-white shadow-[0_14px_28px_-16px_rgba(10,168,142,0.8)] hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-40"
 					>
 						<Icon name="arrow-up-right" size={17} />
-						Cash out {bucketLabel.toLowerCase()}
+						Cash out
 					</button>
 					<p class="text-center text-xs text-ink-400">
-						Paid to GCash within one window. {bucketLabel} stays {bucketLabel === 'Earned' ? 'farm money' : 'top-up money'}.
+						Paid to GCash within one window. Earned stays farm money.
 					</p>
 				</form>
 			{/if}
 		</section>
 
-		<!-- Payout rules — replacing the retired top-up panel -->
+		<!-- Payout rules -->
 		<section class="enter panel p-5" style="--d:60ms">
 			<h2 class="flex items-center gap-2 text-lg">
 				<span class="grid h-8 w-8 place-items-center rounded-xl bg-honey-100 text-honey-600">
@@ -316,8 +259,7 @@
 				</li>
 			</ul>
 			<div class="mt-4 rounded-2xl border border-line bg-tray p-3.5 text-xs leading-relaxed text-ink-500">
-				Farms are paid at checkout now — top-ups are closed. Payouts go to GCash after manual
-				approval, usually inside one window.
+				Payouts go to GCash after manual approval, usually inside one window.
 			</div>
 		</section>
 	</div>
@@ -348,7 +290,7 @@
 								<span class="truncate text-ink-600">{row.destination}</span>
 							</p>
 							<p class="num text-xs text-ink-400">
-								{shortDate(row.createdAt)} · from {row.source}
+								{shortDate(row.createdAt)}
 							</p>
 						</div>
 						<div class="shrink-0 text-right">
