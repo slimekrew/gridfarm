@@ -8,17 +8,26 @@
 
 	let { data, children }: { data: LayoutData; children: Snippet } = $props();
 
-	const nav = [
+	const baseNav = [
 		{ href: '/dashboard', label: 'Home', icon: 'grid' as const },
 		{ href: '/farm', label: 'Farm', icon: 'sprout' as const },
 		{ href: '/wallet', label: 'Wallet', icon: 'wallet' as const },
 		{ href: '/invite', label: 'Invite', icon: 'users' as const }
 	];
 
+	const nav = $derived(
+		data.user.isAdmin
+			? [...baseNav, { href: '/admin', label: 'Payouts', icon: 'shield' as const }]
+			: baseNav
+	);
+	const mobileNav = baseNav;
+
 	// Top-up money lives in the header, once. Farm income is the page headline.
 	const credit = $derived(data.account?.credit ?? 0);
 	const path = $derived(page.url.pathname);
 	const busy = $derived(Boolean(navigating?.to));
+	const desktopIndex = $derived(nav.findIndex((item) => item.href === path));
+	const mobileIndex = $derived(mobileNav.findIndex((item) => item.href === path));
 </script>
 
 <div class="min-h-dvh pb-[calc(7rem_+_env(safe-area-inset-bottom))] sm:pb-0">
@@ -33,39 +42,44 @@
 		<div class="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-2.5">
 			<Brand href="/dashboard" size="sm" />
 
-			<nav class="hidden items-center gap-1 rounded-full border border-line bg-card p-1 shadow-[0_8px_20px_-16px_rgba(4,38,28,0.4)] sm:flex" aria-label="Main">
-				{#each nav as item}
-					{@const active = path === item.href}
-					<a
-						href={item.href}
-						aria-current={active ? 'page' : undefined}
-						class="pressable inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold {active
-							? 'bg-forest-700 text-white shadow-[0_6px_14px_-8px_rgba(4,38,28,0.7)]'
-							: 'text-ink-500 hover:bg-tray hover:text-ink-900'}"
-					>
-						<Icon name={item.icon} size={15} stroke={active ? 2.1 : 1.8} class={active ? 'text-lime-400' : 'text-ink-400'} />
-						{item.label}
-					</a>
-				{/each}
-				{#if data.user.isAdmin}
-					<a
-						href="/admin"
-						aria-current={path === '/admin' ? 'page' : undefined}
-						class="pressable inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold {path ===
-						'/admin'
-							? 'bg-honey-400 text-ink-950'
-							: 'text-ink-500 hover:bg-tray hover:text-honey-600'}"
-					>
-						<Icon name="shield" size={15} />
-						Payouts
-					</a>
-				{/if}
+			<nav
+				class="hidden items-center rounded-full border border-line bg-card p-1 shadow-[0_8px_20px_-16px_rgba(4,38,28,0.4)] sm:flex"
+				aria-label="Main"
+			>
+				<div class="relative flex items-center">
+					<span
+						aria-hidden="true"
+						class="pointer-events-none absolute inset-y-0 left-0 rounded-full bg-forest-700 shadow-[0_6px_14px_-8px_rgba(4,38,28,0.7)] transition-transform duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] {desktopIndex <
+						0
+							? 'opacity-0'
+							: 'opacity-100'}"
+						style="width: {100 / nav.length}%; transform: translateX({Math.max(0, desktopIndex) * 100}%)"
+					></span>
+					{#each nav as item}
+						{@const active = path === item.href}
+						<a
+							href={item.href}
+							aria-current={active ? 'page' : undefined}
+							class="pressable relative z-10 inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold {active
+								? 'text-white'
+								: 'text-ink-500 hover:text-ink-900'}"
+						>
+							<Icon
+								name={item.icon}
+								size={15}
+								stroke={active ? 2.1 : 1.8}
+								class={active ? 'text-lime-400' : 'text-ink-400'}
+							/>
+							{item.label}
+						</a>
+					{/each}
+				</div>
 			</nav>
 
 			<div class="flex items-center gap-1.5">
 				<a
 					href="/wallet"
-					aria-label="Top-up credit: {money(credit)}"
+					aria-label="Credit balance: {money(credit)}"
 					class="pressable inline-flex items-center gap-1.5 rounded-full border border-line bg-card py-1.5 pl-2.5 pr-3 shadow-[0_6px_16px_-14px_rgba(4,38,28,0.5)] hover:border-honey-400"
 				>
 					<span class="grid h-5 w-5 place-items-center rounded-full bg-honey-200 text-honey-600">
@@ -100,33 +114,39 @@
 		{/key}
 	</main>
 
-	<!-- Floating emerald pill nav on phones, like the reference's dark dock. -->
+	<!-- Floating blurred emerald dock; white pill slides behind the active tab. -->
 	<nav
 		class="fixed inset-x-3 bottom-[calc(0.75rem_+_env(safe-area-inset-bottom))] z-30 sm:hidden"
 		aria-label="Main"
 	>
 		<div
-			class="hero-card flex items-center justify-between rounded-full border border-white/10 p-1.5 pl-2 pr-2"
+			class="relative rounded-full border border-white/15 bg-forest-800/70 p-1.5 shadow-[0_18px_40px_-18px_rgba(4,38,28,0.75)] backdrop-blur-xl"
 		>
-			{#each nav as item}
-				{@const active = path === item.href}
-				<a
-					href={item.href}
-					aria-current={active ? 'page' : undefined}
-					class="pressable relative flex flex-1 flex-col items-center gap-0.5 rounded-full py-1.5 text-[10px] font-semibold {active
-						? 'text-white'
-						: 'text-white/60'}"
-				>
-					<span
-						class="grid h-8 w-11 place-items-center rounded-full {active
-							? 'bg-white text-forest-700'
+			<div class="relative flex items-center">
+				<span
+					aria-hidden="true"
+					class="pointer-events-none absolute inset-y-0 left-0 rounded-full bg-white shadow-[0_8px_18px_-10px_rgba(4,38,28,0.7)] transition-transform duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] {mobileIndex <
+					0
+						? 'opacity-0'
+						: 'opacity-100'}"
+					style="width: {100 / mobileNav.length}%; transform: translateX({Math.max(0, mobileIndex) * 100}%)"
+				></span>
+				{#each mobileNav as item}
+					{@const active = path === item.href}
+					<a
+						href={item.href}
+						aria-current={active ? 'page' : undefined}
+						class="pressable relative z-10 flex flex-1 flex-col items-center gap-0.5 rounded-full py-1.5 text-[10px] font-semibold transition-colors duration-200 {active
+							? 'text-forest-800'
 							: 'text-white/70'}"
 					>
-						<Icon name={item.icon} size={18} stroke={active ? 2.2 : 1.8} />
-					</span>
-					{item.label}
-				</a>
-			{/each}
+						<span class="grid h-7 w-11 place-items-center rounded-full">
+							<Icon name={item.icon} size={18} stroke={active ? 2.2 : 1.8} />
+						</span>
+						{item.label}
+					</a>
+				{/each}
+			</div>
 		</div>
 	</nav>
 </div>

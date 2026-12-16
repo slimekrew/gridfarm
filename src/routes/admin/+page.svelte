@@ -1,12 +1,23 @@
 <script lang="ts">
 	import type { PageData, ActionData } from './$types';
 	import { money, shortDateTime } from '#lib/format';
+	import { toast } from '#lib/toast.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
 	/** Two-step reject: first click arms, second click submits. */
 	let rejectId = $state<string | null>(null);
+
+	$effect(() => {
+		if (form?.error) toast('error', form.error);
+		else if (form?.tick) {
+			toast(
+				'success',
+				`Sweep for ${form.tick.day}: credited ${money(form.tick.credited)} across ${form.tick.farms} farms, ${form.tick.expired} finished.`
+			);
+		}
+	});
 </script>
 
 <svelte:head>
@@ -35,28 +46,6 @@
 			Back to app
 		</a>
 	</div>
-
-	{#if form?.error}
-		<div
-			class="flex items-start gap-2 rounded-2xl border border-coral-300 bg-coral-100 px-4 py-3 text-sm font-medium text-coral-600"
-			role="alert"
-		>
-			<Icon name="alert" size={16} class="mt-0.5 shrink-0" />
-			<span>{form.error}</span>
-		</div>
-	{/if}
-	{#if form?.tick}
-		<div
-			class="flex items-start gap-2 rounded-2xl border border-forest-200 bg-forest-100 px-4 py-3 text-sm font-semibold text-forest-700"
-			role="status"
-		>
-			<Icon name="check" size={16} class="mt-0.5 shrink-0" />
-			<span>
-				Sweep for {form.tick.day}: credited {money(form.tick.credited)} across {form.tick.farms} farms,
-				{form.tick.expired} finished.
-			</span>
-		</div>
-	{/if}
 
 	<div class="grid gap-3 sm:grid-cols-4">
 		<div class="panel p-4">

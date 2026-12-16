@@ -242,6 +242,27 @@
 	}
 }
 
+@keyframes toast-in {
+	from {
+		opacity: 0;
+		transform: translate3d(0, -10px, 0) scale(0.97);
+	}
+	to {
+		opacity: 1;
+		transform: translate3d(0, 0, 0) scale(1);
+	}
+}
+
+/* Bottom bar drains toward the left start; toast is dismissed at zero. */
+@keyframes toast-drain {
+	from {
+		transform: scaleX(1);
+	}
+	to {
+		transform: scaleX(0);
+	}
+}
+
 @layer utilities {
 	/* Numeric voice: figures, timestamps, phone numbers, term lengths. */
 	.num {
@@ -323,6 +344,17 @@
 
 	.nav-progress-bar {
 		animation: bar-sweep 1.1s ease-in-out infinite;
+	}
+
+	.toast-in {
+		animation: toast-in 0.28s var(--ease-out-quint) both;
+	}
+
+	.toast-bar {
+		transform-origin: left center;
+		animation-name: toast-drain;
+		animation-timing-function: linear;
+		animation-fill-mode: forwards;
 	}
 
 	/* Hatched remainder for a progress track, like a field still to grow. */

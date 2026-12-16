@@ -3,7 +3,6 @@
 	import { money } from '#lib/format';
 	import Icon from '#lib/components/Icon.svelte';
 	import Countdown from '#lib/components/Countdown.svelte';
-	import FarmerArt from '#lib/components/FarmerArt.svelte';
 	import PlotStages from '#lib/components/PlotStages.svelte';
 
 	let { data }: { data: PageData } = $props();
@@ -23,7 +22,7 @@
 		{ href: '/invite', label: 'Invite', icon: 'users' as const },
 		data.user.isAdmin
 			? { href: '/admin', label: 'Payouts', icon: 'shield' as const }
-			: { href: '/wallet', label: 'Top up', icon: 'banknote' as const }
+			: { href: '/wallet', label: 'Cash out', icon: 'send' as const }
 	]);
 </script>
 
@@ -36,11 +35,20 @@
 <div class="space-y-4">
 	<!-- The one dark anchor: earned headline, actions, slot progress. -->
 	<section class="enter hero-card relative overflow-hidden rounded-[28px]">
-		<div class="pointer-events-none absolute inset-y-0 right-0 hidden w-[46%] items-end justify-end pb-4 pr-4 sm:flex">
-			<FarmerArt class="h-full w-full" />
+		<div class="pointer-events-none absolute inset-y-0 right-0 hidden w-[44%] items-center justify-center p-4 sm:flex">
+			<div class="flex h-full max-h-44 w-full items-center justify-center rounded-2xl bg-white/95 p-3 shadow-[0_18px_30px_-18px_rgba(4,38,28,0.6)]">
+				<img
+					src="/illustrations/growing.svg"
+					alt=""
+					width="320"
+					height="120"
+					class="h-full w-full object-contain"
+					fetchpriority="high"
+				/>
+			</div>
 		</div>
 
-		<div class="relative p-5 sm:max-w-[60%] sm:p-6">
+		<div class="relative p-5 sm:max-w-[58%] sm:p-6">
 			<p class="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-white/65">
 				<Icon name="coins" size={12} class="text-lime-400" />
 				Earned from farms
@@ -49,7 +57,7 @@
 				{money(earned)}
 			</p>
 			<p class="num mt-1.5 text-sm text-white/65">
-				{money(account?.lifetimeEarned ?? 0)} all time · cash out from {money(data.withdrawMin)}
+				{money(account?.lifetimeEarned ?? 0)} all time
 			</p>
 
 			<div class="mt-5 flex flex-wrap gap-2">
@@ -142,7 +150,7 @@
 						<span class="num grid h-6 w-6 place-items-center rounded-full bg-forest-600 text-[11px] font-bold text-white">1</span>
 						<span class="h-5 w-px bg-line"></span>
 					</span>
-					<span class="pt-0.5 text-ink-700">Top up credit — or use your ₱50 signup cash</span>
+					<span class="pt-0.5 text-ink-700">Pick a farm tier and pay at checkout</span>
 				</li>
 				<li class="flex items-start gap-3">
 					<span class="flex flex-col items-center">

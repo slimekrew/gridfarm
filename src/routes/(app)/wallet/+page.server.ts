@@ -1,6 +1,6 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { cancelWithdrawal, deposit, payoutHistory, recentLedger, requestWithdrawal, withdrawState } from '#lib/server/engine';
+import { cancelWithdrawal, payoutHistory, recentLedger, requestWithdrawal, withdrawState } from '#lib/server/engine';
 import { WITHDRAW } from '#lib/config';
 import { db as getDb } from '#lib/server/bindings';
 
@@ -25,16 +25,6 @@ export const load: PageServerLoad = async ({ locals }) => {
 };
 
 export const actions: Actions = {
-	topup: async ({ request, locals }) => {
-		const db = getDb();
-		const form = await request.formData();
-		const amount = Number(form.get('amount'));
-
-		const result = await deposit(db, locals.user!.id, amount);
-		if (!result.ok) return fail(400, { error: result.error, intent: 'topup' });
-		return { toppedUp: amount };
-	},
-
 	withdraw: async ({ request, locals }) => {
 		const db = getDb();
 		const form = await request.formData();

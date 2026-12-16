@@ -2,6 +2,7 @@
 	import type { PageData, ActionData } from './$types';
 	import { money, shortDateTime, shortDate } from '#lib/format';
 	import { feeFor, netOf, WITHDRAW } from '#lib/config';
+	import { toast } from '#lib/toast.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import EmptyArt from '#lib/components/EmptyArt.svelte';
 
@@ -13,7 +14,6 @@
 	/** Which bucket is being cashed out. Both are cashable; the UI keeps them apart. */
 	let source = $state<'earned' | 'credit'>('earned');
 	let amount = $state<number>(WITHDRAW.min);
-	let topupAmount = $state<number>(200);
 
 	const available = $derived(source === 'earned' ? earned : credit);
 	const bucketLabel = $derived(source === 'earned' ? 'Earned' : 'Credit');
@@ -31,6 +31,18 @@
 		REJECTED: 'text-coral-600',
 		CANCELLED: 'text-ink-400'
 	};
+
+	$effect(() => {
+		if (form?.error) toast('error', form.error);
+		else if (form?.requested) {
+			toast(
+				'success',
+				`Payout requested — ${money(form.requested)} after the ${money(form.fee)} fee.`
+			);
+		} else if (form && 'cancelled' in form && form.cancelled) {
+			toast('info', 'Payout request cancelled — funds returned to their bucket.');
+		}
+	});
 </script>
 
 <svelte:head>
@@ -46,42 +58,11 @@
 				</span>
 				Wallet
 			</h1>
-			<p class="mt-1.5 text-sm text-ink-500">Two buckets. Both cash out.</p>
+			<p class="mt-1.5 text-sm text-ink-500">Farm income and payouts. Both buckets cash out.</p>
 		</div>
 	</div>
 
-	{#if form?.error}
-		<div
-			class="enter-pop flex items-start gap-2 rounded-2xl border border-coral-300 bg-coral-100 px-4 py-3 text-sm font-medium text-coral-600"
-			role="alert"
-		>
-			<Icon name="alert" size={16} class="mt-0.5 shrink-0" />
-			<span>{form.error}</span>
-		</div>
-	{/if}
-	{#if form?.toppedUp}
-		<div
-			class="enter-pop flex items-center gap-2 rounded-2xl border border-honey-300 bg-honey-100 px-4 py-3 text-sm font-semibold text-honey-600"
-			role="status"
-		>
-			<Icon name="check" size={16} />
-			<span><span class="num">{money(form.toppedUp)}</span> added to credit.</span>
-		</div>
-	{/if}
-	{#if form?.requested}
-		<div
-			class="enter-pop flex items-start gap-2 rounded-2xl border border-forest-200 bg-forest-100 px-4 py-3 text-sm font-semibold text-forest-700"
-			role="status"
-		>
-			<Icon name="check" size={16} class="mt-0.5 shrink-0" />
-			<span>
-				Payout requested — <span class="num">{money(form.requested)}</span> after the
-				<span class="num">{money(form.fee)}</span> fee.
-			</span>
-		</div>
-	{/if}
-
-	<!-- Two buckets, two colours: emerald hero for farm income, white + honey for top-up credit. -->
+	<!-- Two buckets, two colours: emerald hero for farm income, white + honey for credit. -->
 	<div class="stagger grid gap-3 sm:grid-cols-2">
 		<div class="hero-card relative overflow-hidden rounded-[24px] p-5">
 			<div class="flex items-center justify-between">
@@ -97,7 +78,7 @@
 		</div>
 		<div class="panel relative overflow-hidden p-5">
 			<div class="flex items-center justify-between">
-				<p class="label">Credit · top-ups</p>
+				<p class="label">Credit · top-ups closed</p>
 				<span class="grid h-8 w-8 place-items-center rounded-xl bg-honey-100 text-honey-600">
 					<Icon name="bank" size={16} />
 				</span>
@@ -110,7 +91,7 @@
 		</div>
 	</div>
 
-	<div class="grid gap-4 lg:grid-cols-2">
+	<div class="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
 		<!-- Cash out -->
 		<section class="enter panel p-5">
 			<h2 class="flex items-center gap-2 text-lg">
@@ -299,58 +280,45 @@
 			{/if}
 		</section>
 
-		<!-- Top up -->
+		<!-- Payout rules — replacing the retired top-up panel -->
 		<section class="enter panel p-5" style="--d:60ms">
 			<h2 class="flex items-center gap-2 text-lg">
 				<span class="grid h-8 w-8 place-items-center rounded-xl bg-honey-100 text-honey-600">
-					<Icon name="plus" size={16} />
+					<Icon name="shield" size={16} />
 				</span>
-				Top up
+				Payout rules
 			</h2>
-			<p class="mt-1.5 text-sm text-ink-500">Credit buys farms. It cashes out too, from its own button.</p>
-
-			<form method="POST" action="?/topup" class="mt-4 space-y-4">
-				<div class="grid grid-cols-2 gap-2">
-					{#each [200, 800, 3000, 12000] as preset}
-						<button
-							type="button"
-							onclick={() => (topupAmount = preset)}
-							aria-pressed={topupAmount === preset}
-							class="pressable num rounded-2xl border px-3 py-3 text-sm font-semibold {topupAmount === preset
-								? 'border-honey-400 bg-honey-100 text-honey-600'
-								: 'border-line-strong bg-card text-ink-600 hover:border-honey-400'}"
-						>
-							{money(preset)}
-						</button>
-					{/each}
-				</div>
-				<label class="block">
-					<span class="mb-1.5 block text-sm font-medium text-ink-700">Amount</span>
-					<div class="flex items-center gap-2 rounded-2xl border border-line-strong bg-tray px-3.5 transition focus-within:border-honey-500 focus-within:ring-4 focus-within:ring-honey-500/15">
-						<span class="num text-lg font-semibold text-ink-400">₱</span>
-						<input
-							name="amount"
-							type="number"
-							inputmode="numeric"
-							min="1"
-							step="1"
-							bind:value={topupAmount}
-							class="w-full bg-transparent py-3 text-lg font-semibold outline-none focus-visible:outline-none"
-						/>
-					</div>
-				</label>
-				<button
-					type="submit"
-					class="pressable inline-flex w-full items-center justify-center gap-2 rounded-full bg-honey-400 px-4 py-3.5 text-base font-bold text-ink-950 shadow-[0_14px_28px_-16px_rgba(168,117,26,0.8)] hover:bg-honey-300"
-				>
-					<Icon name="banknote" size={17} />
-					Add <span class="num">{money(topupAmount)}</span>
-				</button>
-				<p class="flex items-center justify-center gap-1.5 text-center text-xs text-ink-400">
-					<Icon name="shield" size={12} />
-					Paid with GCash · credit lands instantly
-				</p>
-			</form>
+			<p class="mt-1.5 text-sm text-ink-500">Everything a cash-out has to clear before it is sent.</p>
+			<ul class="mt-4 space-y-3 text-sm">
+				<li class="flex items-start justify-between gap-3">
+					<span class="text-ink-500">Minimum</span>
+					<span class="num font-semibold text-ink-800">{money(data.withdraw.min)}</span>
+				</li>
+				<li class="flex items-start justify-between gap-3">
+					<span class="text-ink-500">Maximum</span>
+					<span class="num font-semibold text-ink-800">{money(data.withdraw.max)}</span>
+				</li>
+				<li class="flex items-start justify-between gap-3">
+					<span class="text-ink-500">Fee</span>
+					<span class="num font-semibold text-ink-800">{(data.withdraw.feeRate * 100).toFixed(0)}% + {money(data.withdraw.feeFlat)}</span>
+				</li>
+				<li class="flex items-start justify-between gap-3">
+					<span class="text-ink-500">Cooldown</span>
+					<span class="num font-semibold text-ink-800">{data.withdraw.cooldownHours}h between orders</span>
+				</li>
+				<li class="flex items-start justify-between gap-3">
+					<span class="text-ink-500">Open order</span>
+					<span class="font-semibold text-ink-800">One at a time</span>
+				</li>
+				<li class="flex items-start justify-between gap-3">
+					<span class="text-ink-500">Requires</span>
+					<span class="font-semibold text-ink-800">At least one farm</span>
+				</li>
+			</ul>
+			<div class="mt-4 rounded-2xl border border-line bg-tray p-3.5 text-xs leading-relaxed text-ink-500">
+				Farms are paid at checkout now — top-ups are closed. Payouts go to GCash after manual
+				approval, usually inside one window.
+			</div>
 		</section>
 	</div>
 

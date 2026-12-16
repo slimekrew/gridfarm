@@ -3,27 +3,51 @@
 	import type { PageData, ActionData } from './$types';
 	import { money } from '#lib/format';
 	import type { TierId } from '#lib/config';
+	import { toast } from '#lib/toast.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import PlotStages from '#lib/components/PlotStages.svelte';
+	import SlotTimer from '#lib/components/SlotTimer.svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
 	let open = $state(false);
 	let selected = $state<TierId>('t1');
+	let paying = $state(false);
+	let bypass = false;
 
 	const tiers = $derived(data.tiers);
 	const selectedTier = $derived(tiers.find((t) => t.id === selected) ?? tiers[0]);
-	const credit = $derived(data.account?.credit ?? 0);
-	const earned = $derived(data.account?.earned ?? 0);
-	const spendable = $derived(credit + earned);
-	const affordable = $derived(spendable >= selectedTier.price);
 
 	/** Each tier is one growth stage, so the ladder reads as growth. */
 	const stage: Record<string, 1 | 2 | 3 | 4> = { t1: 1, t2: 2, t3: 3, t4: 4 };
 
 	function pick(id: TierId) {
 		selected = id;
+		paying = false;
+		bypass = false;
 		open = true;
+	}
+
+	/** Active farms for one tier, in slot order — each owns its next payout clock. */
+	function farmsFor(tierId: TierId) {
+		return data.farms.filter((f) => f.tier === tierId);
+	}
+
+	$effect(() => {
+		if (form?.error) toast('error', form.error);
+		else if (form?.bought) toast('success', 'Payment confirmed — farm planted. First payout in 24 hours.');
+	});
+
+	function handleSubmit(event: SubmitEvent) {
+		if (bypass) return;
+		event.preventDefault();
+		paying = true;
+		// Simulated payment gateway: the real provider redirect slots in here later.
+		setTimeout(() => {
+			bypass = true;
+			paying = false;
+			(event.target as HTMLFormElement).requestSubmit();
+		}, 1100);
 	}
 </script>
 
@@ -44,32 +68,14 @@
 		</div>
 	</div>
 
-	{#if form?.error}
-		<div
-			class="enter-pop flex items-start gap-2 rounded-2xl border border-coral-300 bg-coral-100 px-4 py-3 text-sm font-medium text-coral-600"
-			role="alert"
-		>
-			<Icon name="alert" size={16} class="mt-0.5 shrink-0" />
-			<span>{form.error}</span>
-		</div>
-	{/if}
-	{#if form?.bought}
-		<div
-			class="enter-pop flex items-start gap-2 rounded-2xl border border-forest-200 bg-forest-100 px-4 py-3 text-sm font-semibold text-forest-700"
-			role="status"
-		>
-			<Icon name="check" size={16} class="mt-0.5 shrink-0" />
-			<span>Farm planted. First payout lands 24 hours from now.</span>
-		</div>
-	{/if}
-
 	<div class="stagger space-y-3">
 		{#each tiers as tier}
+			{@const tierFarms = farmsFor(tier.id)}
 			<section class="card panel relative overflow-hidden p-4 sm:p-5">
 				<div class="flex flex-wrap items-start justify-between gap-3">
 					<div class="flex items-start gap-3">
 						<span class="grid h-11 w-11 shrink-0 place-items-center rounded-2xl {tier.isTrial ? 'bg-tray' : 'bg-lime-200'}">
-							<PlotStages stage={stage[tier.id]} size={28} />
+							<PlotStages stage={stage[tier.id]} size={30} />
 						</span>
 						<div>
 							<div class="flex items-center gap-2">
@@ -88,38 +94,41 @@
 							</p>
 						</div>
 					</div>
-					<div class="text-right">
-						<p class="num flex items-center justify-end gap-1.5 text-sm font-semibold text-forest-600">
-							<Icon name="trend" size={13} />
-							{tier.multiple}× total
-						</p>
-						<p class="num text-xs text-ink-400">{tier.used}/{tier.slots} slots used</p>
-					</div>
+					<p class="num pt-1 text-xs font-semibold text-ink-500">{tier.used}/{tier.slots} slots used</p>
 				</div>
 
-				<!-- Term bar: filled portion is what the tier returns, hatched is the wait. -->
+				<!-- Occupancy bar -->
 				<div class="mt-3.5 flex h-2 overflow-hidden rounded-full bg-tray">
 					<span
 						class="grow-bar block rounded-full bg-lime-500"
-						style="width: {Math.min(100, Math.round((tier.multiple / 21) * 100))}%"
+						style="width: {Math.round((tier.used / tier.slots) * 100)}%"
 					></span>
 				</div>
 
-				<!-- Three columns on phones so a slot never drops under a 56px tap target. -->
-				<div class="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-5">
+				<div class="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-5">
 					{#each Array(tier.slots) as _, i}
 						{@const filled = i < tier.used}
 						{#if filled}
+							{@const farm = tierFarms[i]}
 							<div
-								class="enter-pop relative aspect-square overflow-hidden rounded-2xl border border-forest-200 bg-forest-100 p-2.5"
+								class="enter-pop flex min-h-[8.75rem] flex-col rounded-2xl border border-forest-200 bg-forest-100 p-3"
 								style="--d:{i * 40}ms"
 							>
-								<div class="flex h-full flex-col justify-between">
-									<PlotStages stage={stage[tier.id]} size={24} />
-									<div>
-										<span class="num block text-[11px] font-semibold text-forest-700">{money(tier.daily)}</span>
-										<span class="text-[9px] font-bold uppercase tracking-wider text-forest-500">live</span>
-									</div>
+								<div class="flex items-start justify-between gap-2">
+									<PlotStages stage={stage[tier.id]} size={44} />
+									<span
+										class="inline-flex items-center gap-1 rounded-full bg-card px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-forest-700 ring-1 ring-forest-200"
+									>
+										<span class="h-1.5 w-1.5 rounded-full bg-forest-500"></span>
+										live
+									</span>
+								</div>
+								<div class="mt-auto pt-2">
+									<p class="text-[11px] leading-tight text-ink-500">
+										You'll get
+										<span class="num text-sm font-bold text-forest-800">{money(farm?.daily ?? tier.daily)}</span>
+									</p>
+									<SlotTimer target={farm?.nextPayoutAt ?? null} />
 								</div>
 							</div>
 						{:else}
@@ -127,16 +136,12 @@
 								type="button"
 								onclick={() => pick(tier.id)}
 								aria-label="Plant a {tier.name} farm for {money(tier.price)}"
-								class="pressable group relative aspect-square overflow-hidden rounded-2xl border border-dashed border-line-strong bg-tray p-2.5 text-left hover:border-forest-400 hover:bg-forest-100"
+								class="pressable group flex min-h-[8.75rem] flex-col justify-between rounded-2xl border border-dashed border-line-strong bg-tray p-3 text-left hover:border-forest-400 hover:bg-forest-100"
 							>
-								<!-- Bare soil line, so an empty plot reads as ground to plant in. -->
-								<span class="pointer-events-none absolute inset-x-2 bottom-2 h-px bg-line-strong"></span>
-								<span class="flex h-full flex-col justify-between">
-									<span class="grid h-7 w-7 place-items-center rounded-lg bg-card text-forest-600 ring-1 ring-line transition group-hover:bg-forest-600 group-hover:text-white">
-										<Icon name="plus" size={14} stroke={2.2} />
-									</span>
-									<span class="num block text-[11px] font-semibold text-ink-500">{money(tier.price)}</span>
+								<span class="grid h-10 w-10 place-items-center rounded-xl bg-card text-forest-600 ring-1 ring-line transition group-hover:bg-forest-600 group-hover:text-white">
+									<Icon name="plus" size={18} stroke={2.2} />
 								</span>
+								<span class="num block text-base font-bold text-ink-700">{money(tier.price)}</span>
 							</button>
 						{/if}
 					{/each}
@@ -155,7 +160,7 @@
 			<div class="flex items-start justify-between gap-3">
 				<div class="flex items-center gap-3">
 					<span class="grid h-11 w-11 place-items-center rounded-2xl bg-lime-200">
-						<PlotStages stage={stage[selected]} size={28} />
+						<PlotStages stage={stage[selected]} size={30} />
 					</span>
 					<div>
 						<Dialog.Title class="text-lg leading-tight">Plant a {selectedTier.name} farm</Dialog.Title>
@@ -194,31 +199,22 @@
 				</div>
 			</dl>
 
-			<p class="num mt-3 flex items-center gap-2 text-xs text-ink-400">
-				<span class="inline-flex items-center gap-1.5">
-					<span class="grid h-4 w-4 place-items-center rounded-full bg-honey-200 text-honey-600">
-						<Icon name="banknote" size={9} stroke={2.2} />
-					</span>
-					{money(credit)}
-				</span>
-				<span class="text-ink-200">·</span>
-				<span class="inline-flex items-center gap-1.5">
-					<span class="grid h-4 w-4 place-items-center rounded-full bg-forest-100 text-forest-600">
-						<Icon name="coins" size={9} stroke={2.2} />
-					</span>
-					{money(earned)}
-				</span>
-				<span class="text-ink-300">available</span>
-			</p>
+			<!-- Payment method card: sandbox until the provider is wired in. -->
+			<div class="mt-3 flex items-center gap-3 rounded-2xl border border-line bg-tray p-3">
+				<img
+					src="/illustrations/credit-card.svg"
+					alt=""
+					width="96"
+					height="64"
+					class="h-12 w-auto shrink-0 object-contain"
+				/>
+				<div class="min-w-0">
+					<p class="text-sm font-semibold text-ink-800">GCash / Card checkout</p>
+					<p class="text-xs text-ink-500">Test mode — no real charge. You'll be sent to the payment link here.</p>
+				</div>
+			</div>
 
-			{#if !affordable}
-				<p class="mt-2.5 flex items-start gap-1.5 rounded-xl border border-honey-300 bg-honey-100 px-3 py-2 text-xs font-medium text-honey-600">
-					<Icon name="alert" size={13} class="mt-0.5 shrink-0" />
-					<span>You need <span class="num">{money(selectedTier.price - spendable)}</span> more. Top up first.</span>
-				</p>
-			{/if}
-
-			<form method="POST" action="?/buy" class="mt-4 flex gap-2" onsubmit={() => (open = false)}>
+			<form method="POST" action="?/buy" class="mt-4 flex gap-2" onsubmit={handleSubmit}>
 				<input type="hidden" name="tier" value={selected} />
 				<Dialog.Close
 					class="pressable flex-1 rounded-full border border-line-strong px-4 py-3 text-sm font-semibold text-ink-600 hover:bg-tray"
@@ -227,11 +223,17 @@
 				</Dialog.Close>
 				<button
 					type="submit"
-					disabled={!affordable}
-					class="pressable inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-teal-500 to-forest-500 px-4 py-3 text-sm font-bold text-white shadow-[0_12px_24px_-14px_rgba(10,168,142,0.8)] hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-40"
+					disabled={paying}
+					data-testid="pay-button"
+					class="pressable inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-teal-500 to-forest-500 px-4 py-3 text-sm font-bold text-white shadow-[0_12px_24px_-14px_rgba(10,168,142,0.8)] hover:brightness-105 disabled:cursor-wait disabled:opacity-70"
 				>
-					<Icon name="sprout" size={15} />
-					Confirm
+					{#if paying}
+						<Icon name="refresh" size={15} class="spin-slow" />
+						Processing…
+					{:else}
+						<Icon name="banknote" size={15} />
+						Pay {money(selectedTier.price)}
+					{/if}
 				</button>
 			</form>
 		</Dialog.Content>

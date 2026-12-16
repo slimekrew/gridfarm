@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { PageData } from './$types';
 	import { money, shortDate } from '#lib/format';
+	import { toast } from '#lib/toast.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import EmptyArt from '#lib/components/EmptyArt.svelte';
 	import PlotStages from '#lib/components/PlotStages.svelte';
@@ -19,6 +20,7 @@
 		try {
 			await navigator.clipboard.writeText(link);
 			copied = true;
+			toast('success', 'Invite link copied to clipboard.');
 			setTimeout(() => (copied = false), 1800);
 		} catch {
 			copied = false;

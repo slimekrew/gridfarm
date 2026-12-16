@@ -207,8 +207,10 @@ export interface PurchaseResult {
 }
 
 /**
- * Buys one farm. Credit is spent first, then earned balance — so a user who has
- * already paid out can reinvest without topping up again.
+ * Buys one farm after the checkout has been paid. Top-ups are retired: the
+ * payment provider callback is the future source of truth, and until that
+ * lands the checkout step is simulated — the slot is granted without touching
+ * either balance bucket. Referral commission still pays out normally.
  */
 export async function purchase(db: DB, userId: string, tierId: string): Promise<Result<PurchaseResult>> {
 	const tier = TIER_BY_ID[tierId as TierId];
@@ -225,46 +227,26 @@ export async function purchase(db: DB, userId: string, tierId: string): Promise<
 	);
 	if (!account) return { ok: false, error: 'Account not found.' };
 
-	const fromCredit = Math.min(account.available, tier.price);
-	const fromEarned = tier.price - fromCredit;
-	if (account.earned < fromEarned) {
-		const short = fromEarned - account.earned;
-		return { ok: false, error: `You need ₱${short} more to plant this farm. Top up first.` };
-	}
-
 	const today = dayKey();
 	const now = Date.now();
 	const farmId = newId('frm');
 	const firstPayout = now + PAYOUT_INTERVAL_MS;
 
-	const statements = [
-		db
-			.prepare(
-				`UPDATE accounts
-				 SET available = available - ?, earned = earned - ?
-				 WHERE user_id = ? AND available >= ? AND earned >= ?`
-			)
-			.bind(fromCredit, fromEarned, userId, fromCredit, fromEarned),
-		db
-			.prepare(
-				`INSERT INTO farms (id, user_id, tier, price, daily, days, started_day, expires_day,
-				                    days_credited, next_payout_at, status)
-				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'ACTIVE')`
-			)
-			.bind(farmId, userId, tier.id, tier.price, tier.daily, tier.days, today, addDays(today, tier.days), firstPayout),
-		db
-			.prepare(
-				`INSERT INTO ledger (id, user_id, kind, amount, ref, note, created_at)
-				 VALUES (?, ?, 'PURCHASE', ?, ?, ?, ?)`
-			)
-			.bind(newId('led'), userId, -tier.price, farmId, `${tier.name} farm`, now)
-	];
-
-	const results = await db.batch(statements);
-	// The guarded UPDATE is statement 0; anything else means a balance moved under us.
-	if ((results[0].meta?.changes ?? 0) !== 1) {
-		return { ok: false, error: 'Balance changed while buying. Try again.' };
-	}
+	await run(
+		db,
+		`INSERT INTO farms (id, user_id, tier, price, daily, days, started_day, expires_day,
+		                    days_credited, next_payout_at, status)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'ACTIVE')`,
+		farmId,
+		userId,
+		tier.id,
+		tier.price,
+		tier.daily,
+		tier.days,
+		today,
+		addDays(today, tier.days),
+		firstPayout
+	);
 
 	const referralPaid = await payReferral(db, userId, tier.id, tier.price, now);
 
@@ -277,7 +259,7 @@ export async function purchase(db: DB, userId: string, tierId: string): Promise<
 
 	return {
 		ok: true,
-		data: { farms: farms?.n ?? 0, fromCredit, fromEarned, referralPaid }
+		data: { farms: farms?.n ?? 0, fromCredit: 0, fromEarned: 0, referralPaid }
 	};
 }
 

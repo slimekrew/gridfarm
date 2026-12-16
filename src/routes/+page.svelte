@@ -3,8 +3,6 @@
 	import { money } from '#lib/format';
 	import Icon from '#lib/components/Icon.svelte';
 	import Brand from '#lib/components/Brand.svelte';
-	import ValleyArt from '#lib/components/ValleyArt.svelte';
-	import FarmerArt from '#lib/components/FarmerArt.svelte';
 	import PlotStages from '#lib/components/PlotStages.svelte';
 
 	let { data }: { data: PageData } = $props();
@@ -12,12 +10,12 @@
 	/** Each tier is a growth stage — seed, sprout, leafy, harvest. */
 	const stage: Record<string, 1 | 2 | 3 | 4> = { t1: 1, t2: 2, t3: 3, t4: 4 };
 
-	/** Relative bar width per tier, drawn from the multiple over the full term. */
+	/** Relative bar width per tier, drawn from the return over the full term. */
 	const barWidth: Record<string, number> = { t1: 40, t2: 62, t3: 82, t4: 100 };
 
 	const steps = [
-		{ icon: 'bank' as const, title: 'Top up', body: 'Fund your credit from ₱200.' },
-		{ icon: 'plant' as const, title: 'Plant', body: 'Pick a tier. It pays every 24 hours.' },
+		{ icon: 'sprout' as const, title: 'Choose a tier', body: 'Pick a farm from ₱200.' },
+		{ icon: 'banknote' as const, title: 'Pay at checkout', body: 'One payment plants it for the full term.' },
 		{ icon: 'send' as const, title: 'Cash out', body: 'From ₱100 to your GCash.' }
 	];
 </script>
@@ -112,16 +110,25 @@
 			</div>
 
 			<div class="enter relative" style="--d:120ms">
-				<div class="hero-card rounded-[34px] p-3 pb-0 sm:p-4 sm:pb-0">
-					<ValleyArt class="w-full" />
-					<div class="relative -mt-10 mb-4 flex items-center justify-between gap-3 rounded-2xl bg-white/95 p-3 pl-4 text-ink-900 shadow-[0_18px_30px_-18px_rgba(4,38,28,0.6)] mx-3">
+				<div class="hero-card rounded-[34px] p-3 sm:p-4">
+					<div class="rounded-[24px] bg-white p-3 sm:p-4">
+						<img
+							src="/illustrations/hero-garden.svg"
+							alt="Illustration of a gardener tending plants"
+							width="842"
+							height="393"
+							class="h-auto w-full"
+							fetchpriority="high"
+						/>
+					</div>
+					<div class="relative mt-3 flex items-center justify-between gap-3 rounded-2xl bg-white/95 p-3 pl-4 text-ink-900 mx-1 mb-1">
 						<div class="flex items-center gap-2.5">
 							<span class="grid h-9 w-9 place-items-center rounded-xl bg-lime-200">
-								<PlotStages stage={2} size={24} />
+								<PlotStages stage={2} size={26} />
 							</span>
 							<div>
-								<p class="text-xs font-semibold text-ink-400">Sprout field</p>
-								<p class="num text-sm font-bold">{money(50)} <span class="text-xs font-medium text-ink-400">/ day</span></p>
+								<p class="text-xs font-semibold text-ink-400">Grower field</p>
+								<p class="num text-sm font-bold">{money(225)} <span class="text-xs font-medium text-ink-400">/ day</span></p>
 							</div>
 						</div>
 						<span class="num rounded-full bg-forest-700 px-3 py-1 text-xs font-bold text-white">24h</span>
@@ -183,7 +190,7 @@
 							</div>
 							<div class="num mt-1.5 flex items-center justify-between text-[11px] {featured ? 'text-white/70' : 'text-ink-400'}">
 								<span>{tier.days}d term</span>
-								<span class="font-semibold {featured ? 'text-lime-300' : 'text-ink-700'}">{tier.multiple}×</span>
+								<span>{tier.slots} slots</span>
 							</div>
 						</div>
 
@@ -210,7 +217,15 @@
 	<section class="mx-auto max-w-6xl px-5 py-14">
 		<div class="grid items-center gap-8 lg:grid-cols-[0.9fr_1.1fr]">
 			<div class="enter order-2 rounded-[28px] border border-line bg-card p-4 shadow-[0_16px_36px_-26px_rgba(4,38,28,0.4)] lg:order-1">
-				<FarmerArt class="w-full" />
+				<img
+					src="/illustrations/payments.svg"
+					alt="Illustration of a person paying with a card"
+					width="720"
+					height="480"
+					class="h-auto w-full"
+					loading="lazy"
+					decoding="async"
+				/>
 			</div>
 
 			<div class="order-1 lg:order-2">
@@ -259,6 +274,7 @@
 		>
 			<Brand size="sm" />
 			<p class="num">Fixed daily output per tier. Totals shown over the full term.</p>
+			<p>Illustrations: unDraw · Crop emoji: Twemoji (CC-BY 4.0)</p>
 		</div>
 	</footer>
 </div>

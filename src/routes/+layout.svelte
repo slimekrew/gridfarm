@@ -2,9 +2,12 @@
 	import '../app.css';
 	import type { Snippet } from 'svelte';
 	import type { LayoutData } from './$types';
+	import ToastHost from '#lib/components/ToastHost.svelte';
 
 	let { data, children }: { data: LayoutData; children: Snippet } = $props();
 </script>
+
+<ToastHost />
 
 <svelte:head>
 	<title>EarnValley</title>

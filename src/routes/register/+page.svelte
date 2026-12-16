@@ -2,6 +2,7 @@
 	import type { PageData, ActionData } from './$types';
 	import { money } from '#lib/format';
 	import { SIGNUP_BONUS } from '#lib/config';
+	import { toast } from '#lib/toast.svelte';
 	import Brand from '#lib/components/Brand.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 
@@ -10,6 +11,10 @@
 	// A rejected signup echoes the fields back so nobody retypes them.
 	const lastEmail = $derived(form && 'email' in form ? form.email : '');
 	const lastPhone = $derived(form && 'phone' in form ? form.phone : '');
+
+	$effect(() => {
+		if (form?.error) toast('error', form.error);
+	});
 </script>
 
 <svelte:head>
@@ -32,16 +37,6 @@
 	<div class="enter panel mt-4 p-6 sm:p-7" style="--d:70ms">
 		<h1 class="text-3xl">Create your account</h1>
 		<p class="enter-fade mt-1 text-sm text-ink-500">One number, one account.</p>
-
-		{#if form?.error}
-			<div
-				class="enter-pop mt-5 flex items-start gap-2 rounded-2xl border border-coral-300 bg-coral-100 px-4 py-3 text-sm font-medium text-coral-600"
-				role="alert"
-			>
-				<Icon name="alert" size={16} class="mt-0.5 shrink-0" />
-				<span>{form.error}</span>
-			</div>
-		{/if}
 
 		{#if data.ref}
 			<p class="enter-fade mt-3 flex items-center gap-1.5 text-xs text-ink-400">

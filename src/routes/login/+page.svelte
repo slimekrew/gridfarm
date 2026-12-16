@@ -1,9 +1,14 @@
 <script lang="ts">
 	import type { ActionData } from './$types';
+	import { toast } from '#lib/toast.svelte';
 	import Brand from '#lib/components/Brand.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 
 	let { form }: { form: ActionData } = $props();
+
+	$effect(() => {
+		if (form?.error) toast('error', form.error);
+	});
 </script>
 
 <svelte:head>
@@ -18,16 +23,6 @@
 	<div class="enter panel p-6 sm:p-7" style="--d:50ms">
 		<h1 class="text-3xl">Welcome back</h1>
 		<p class="enter-fade mt-1 text-sm text-ink-500">Pick up where your farms left off.</p>
-
-		{#if form?.error}
-			<div
-				class="enter-pop mt-5 flex items-start gap-2 rounded-2xl border border-coral-300 bg-coral-100 px-4 py-3 text-sm font-medium text-coral-600"
-				role="alert"
-			>
-				<Icon name="alert" size={16} class="mt-0.5 shrink-0" />
-				<span>{form.error}</span>
-			</div>
-		{/if}
 
 		<form method="POST" class="mt-6 space-y-4">
 			<label class="block">

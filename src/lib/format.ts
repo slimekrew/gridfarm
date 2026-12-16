@@ -76,12 +76,16 @@ export function countdown(target: number | null | undefined, from: number = Date
 	if (!target) return '—';
 	const ms = target - from;
 	if (ms <= 0) return 'now';
-	const totalMinutes = Math.floor(ms / 60_000);
-	const hours = Math.floor(totalMinutes / 60);
-	const minutes = totalMinutes % 60;
-	if (hours >= 48) return `${Math.floor(hours / 24)}d ${hours % 24}h`;
-	if (hours >= 1) return `${hours}h ${String(minutes).padStart(2, '0')}m`;
-	return `${Math.max(1, minutes)}m`;
+	const totalSeconds = Math.floor(ms / 1000);
+	const days = Math.floor(totalSeconds / 86_400);
+	const hours = Math.floor((totalSeconds % 86_400) / 3600);
+	const minutes = Math.floor((totalSeconds % 3600) / 60);
+	const seconds = totalSeconds % 60;
+	const ss = String(seconds).padStart(2, '0');
+	if (days >= 2) return `${days}d ${hours}h`;
+	if (days === 1) return `1d ${String(hours).padStart(2, '0')}h ${String(minutes).padStart(2, '0')}m`;
+	if (hours >= 1) return `${hours}h ${String(minutes).padStart(2, '0')}m ${ss}s`;
+	return `${Math.max(0, minutes)}m ${ss}s`;
 }
 
 /** Client-side ticking clock label. Same shape as `countdown`, resolved at call time. */
