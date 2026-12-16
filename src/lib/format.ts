@@ -24,6 +24,14 @@ export function redactEmail(email: string): string {
 	return `${head}****${local.slice(-1)}${domain}`;
 }
 
+/** Masks a payout number for display: `0917****567`. */
+export function redactPhone(phone: string): string {
+	const digits = phone.replace(/\D/g, '');
+	if (digits.length <= 4) return '****';
+	const head = digits.slice(0, Math.min(4, digits.length - 3));
+	return `${head}****${digits.slice(-3)}`;
+}
+
 export function shortDate(ms: number | string | null | undefined): string {
 	if (!ms) return '—';
 	const d = typeof ms === 'string' ? new Date(ms) : new Date(ms);

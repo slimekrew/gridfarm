@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { PageData, ActionData } from './$types';
-	import { money, shortDateTime, shortDate } from '#lib/format';
+	import { money, shortDateTime, shortDate, redactPhone } from '#lib/format';
 	import { feeFor, netOf, WITHDRAW } from '#lib/config';
 	import { toast } from '#lib/toast.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -343,7 +343,7 @@
 							<p class="num flex items-center gap-1.5 text-sm font-medium">
 								{money(row.amount)}
 								<span class="text-ink-300">→</span>
-								<span class="truncate text-ink-600">{row.destination}</span>
+								<span class="truncate text-ink-600">{redactPhone(row.destination)}</span>
 							</p>
 							<p class="num text-xs text-ink-400">
 								{shortDate(row.createdAt)}
