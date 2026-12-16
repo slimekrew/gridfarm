@@ -174,59 +174,110 @@ export async function accrueFarms(db: DB, userId?: string): Promise<AccrualSumma
 	return summary;
 }
 
-export interface PurchaseResult {
-	farms: number;
+export interface GrantFarmResult {
+	granted: boolean;
+	alreadyGranted: boolean;
 	referralPaid: number;
+	farms: number;
 }
 
 /**
- * Buys one farm after the checkout has been paid. The payment provider
- * callback is the future source of truth; until that lands the checkout step
- * is simulated — the slot is granted without touching any balance. Referral
- * commission still pays out normally.
+ * Grants one farm after its GKAS payment has been confirmed. Slot cap is
+ * enforced inside the INSERT; `payment_order_id` is unique, so replaying a
+ * settlement can never create two farms for the same payment.
  */
-export async function purchase(db: DB, userId: string, tierId: string): Promise<Result<PurchaseResult>> {
+export async function grantFarmPaid(
+	db: DB,
+	userId: string,
+	tierId: string,
+	paymentOrderId: string,
+	providerOrderNo: string | null
+): Promise<GrantFarmResult> {
 	const tier = TIER_BY_ID[tierId as TierId];
-	if (!tier) return { ok: false, error: 'Unknown tier.' };
+	if (!tier) return { granted: false, alreadyGranted: false, referralPaid: 0, farms: 0 };
 
-	const account = await first<{ available: number; earned: number }>(
+	const existing = await first<{ id: string }>(
 		db,
-		'SELECT available, earned FROM accounts WHERE user_id = ?',
-		userId
+		'SELECT id FROM farms WHERE payment_order_id = ?',
+		paymentOrderId
 	);
-	if (!account) return { ok: false, error: 'Account not found.' };
+	if (existing) {
+		const count = await first<{ n: number }>(
+			db,
+			`SELECT COUNT(*) AS n FROM farms WHERE user_id = ? AND status = 'ACTIVE' AND tier = ?`,
+			userId,
+			tier.id
+		);
+		return { granted: true, alreadyGranted: true, referralPaid: 0, farms: count?.n ?? 0 };
+	}
 
-	const today = dayKey();
 	const now = Date.now();
+	const today = dayKey();
 	const farmId = newId('frm');
 	const firstPayout = now + PAYOUT_INTERVAL_MS;
 
-	// Slot cap is enforced inside the INSERT itself: SQLite serialises writers,
-	// so two concurrent buys cannot both observe a free slot.
-	const inserted = await guardedUpdate(
-		db,
-		`INSERT INTO farms (id, user_id, tier, price, daily, days, started_day, expires_day,
-		                    days_credited, next_payout_at, status)
-		 SELECT ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'ACTIVE'
-		 WHERE (SELECT COUNT(*) FROM farms WHERE user_id = ? AND status = 'ACTIVE' AND tier = ?) < ?`,
-		farmId,
-		userId,
-		tier.id,
-		tier.price,
-		tier.daily,
-		tier.days,
-		today,
-		addDays(today, tier.days),
-		firstPayout,
-		userId,
-		tier.id,
-		tier.slots
-	);
+	let inserted = false;
+	try {
+		inserted = await guardedUpdate(
+			db,
+			`INSERT INTO farms (id, user_id, tier, price, daily, days, started_day, expires_day,
+			                    days_credited, next_payout_at, status, payment_order_id)
+			 SELECT ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'ACTIVE', ?
+			 WHERE NOT EXISTS (SELECT 1 FROM farms WHERE payment_order_id = ?)
+			 AND (SELECT COUNT(*) FROM farms WHERE user_id = ? AND status = 'ACTIVE' AND tier = ?) < ?`,
+			farmId,
+			userId,
+			tier.id,
+			tier.price,
+			tier.daily,
+			tier.days,
+			today,
+			addDays(today, tier.days),
+			firstPayout,
+			paymentOrderId,
+			paymentOrderId,
+			userId,
+			tier.id,
+			tier.slots
+		);
+	} catch {
+		// A concurrent settlement inserted the same payment_order_id first.
+		const race = await first<{ id: string }>(db, 'SELECT id FROM farms WHERE payment_order_id = ?', paymentOrderId);
+		if (race) {
+			const count = await first<{ n: number }>(
+				db,
+				`SELECT COUNT(*) AS n FROM farms WHERE user_id = ? AND status = 'ACTIVE' AND tier = ?`,
+				userId,
+				tier.id
+			);
+			return { granted: true, alreadyGranted: true, referralPaid: 0, farms: count?.n ?? 0 };
+		}
+		return { granted: false, alreadyGranted: false, referralPaid: 0, farms: 0 };
+	}
+
 	if (!inserted) {
-		return { ok: false, error: `All ${tier.slots} ${tier.name} slots are full.` };
+		const race = await first<{ id: string }>(db, 'SELECT id FROM farms WHERE payment_order_id = ?', paymentOrderId);
+		if (race) {
+			const count = await first<{ n: number }>(
+				db,
+				`SELECT COUNT(*) AS n FROM farms WHERE user_id = ? AND status = 'ACTIVE' AND tier = ?`,
+				userId,
+				tier.id
+			);
+			return { granted: true, alreadyGranted: true, referralPaid: 0, farms: count?.n ?? 0 };
+		}
+		return { granted: false, alreadyGranted: false, referralPaid: 0, farms: 0 };
 	}
 
 	const referralPaid = await payReferral(db, userId, tier.id, tier.price, now);
+	await recordLedger(
+		db,
+		userId,
+		'FARM_PURCHASE',
+		0,
+		paymentOrderId,
+		`${tier.name} farm paid via GCash${providerOrderNo ? ` · ${providerOrderNo}` : ''}`
+	);
 
 	const farms = await first<{ n: number }>(
 		db,
@@ -235,10 +286,7 @@ export async function purchase(db: DB, userId: string, tierId: string): Promise<
 		tier.id
 	);
 
-	return {
-		ok: true,
-		data: { farms: farms?.n ?? 0, referralPaid }
-	};
+	return { granted: true, alreadyGranted: false, referralPaid, farms: farms?.n ?? 0 };
 }
 
 /** 10% of the tier price, straight into the inviter's earned balance. */

@@ -141,6 +141,9 @@ export interface AdminWithdrawalRow {
 	net: number;
 	status: string;
 	destination: string;
+	payoutName: string | null;
+	providerOrderNo: string | null;
+	payoutError: string | null;
 	source: 'earned' | 'credit';
 	createdAt: number;
 	updatedAt: number;
@@ -173,13 +176,17 @@ export async function adminWithdrawalsPage(
 		net: number;
 		status: string;
 		destination: string;
+		payout_name: string | null;
+		provider_order_no: string | null;
+		payout_error: string | null;
 		source: string;
 		created_at: number;
 		updated_at: number;
 	}>(
 		db,
 		`SELECT w.id, w.user_id, u.email, w.amount, w.fee, w.net, w.status,
-		        w.destination, w.source, w.created_at, w.updated_at
+		        w.destination, u.payout_name, w.provider_order_no, w.payout_error,
+		        w.source, w.created_at, w.updated_at
 		 FROM withdrawals w JOIN users u ON u.id = w.user_id
 		 ${where}
 		 ORDER BY w.created_at ASC, w.id ASC
@@ -199,6 +206,9 @@ export async function adminWithdrawalsPage(
 			net: r.net,
 			status: r.status,
 			destination: r.destination,
+			payoutName: r.payout_name,
+			providerOrderNo: r.provider_order_no,
+			payoutError: r.payout_error,
 			source: r.source === 'credit' ? 'credit' : 'earned',
 			createdAt: r.created_at,
 			updatedAt: r.updated_at,
@@ -274,6 +284,151 @@ export async function adminUsersPage(db: DB, page: number): Promise<PageResult<A
 			lifetimeEarned: r.lifetime_earned ?? 0,
 			lifetimeWithdrawn: r.lifetime_withdrawn ?? 0,
 			activeFarms: r.active_farms
+		})),
+		total,
+		page: safePage,
+		pageSize: ADMIN_PAGE_SIZE,
+		pages
+	};
+}
+
+export interface AdminPaymentOrderRow {
+	id: string;
+	userId: string;
+	email: string;
+	purpose: string;
+	tier: string | null;
+	amount: number;
+	status: string;
+	providerOrderNo: string | null;
+	tradeNo: string | null;
+	channel: string;
+	merchantFeeCents: number | null;
+	netCents: number | null;
+	error: string | null;
+	createdAt: number;
+	expiresAt: number;
+	paidAt: number | null;
+	fulfilledAt: number | null;
+}
+
+export async function adminPaymentsPage(
+	db: DB,
+	page: number
+): Promise<PageResult<AdminPaymentOrderRow>> {
+	const totalRow = await first<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM payment_orders');
+	const total = totalRow?.n ?? 0;
+	const pages = pageCount(total, ADMIN_PAGE_SIZE);
+	const safePage = Math.min(Math.max(1, page), pages);
+	const offset = (safePage - 1) * ADMIN_PAGE_SIZE;
+
+	const rows = await all<{
+		id: string;
+		user_id: string;
+		email: string;
+		purpose: string;
+		tier: string | null;
+		amount: number;
+		status: string;
+		provider_order_no: string | null;
+		trade_no: string | null;
+		channel: string;
+		merchant_fee_cents: number | null;
+		net_cents: number | null;
+		error: string | null;
+		created_at: number;
+		expires_at: number;
+		paid_at: number | null;
+		fulfilled_at: number | null;
+	}>(
+		db,
+		`SELECT p.id, p.user_id, u.email, p.purpose, p.tier, p.amount, p.status,
+		        p.provider_order_no, p.trade_no, p.channel, p.merchant_fee_cents,
+		        p.net_cents, p.error, p.created_at, p.expires_at, p.paid_at, p.fulfilled_at
+		 FROM payment_orders p JOIN users u ON u.id = p.user_id
+		 ORDER BY p.created_at DESC, p.id DESC
+		 LIMIT ? OFFSET ?`,
+		ADMIN_PAGE_SIZE,
+		offset
+	);
+
+	return {
+		rows: rows.map((r) => ({
+			id: r.id,
+			userId: r.user_id,
+			email: r.email,
+			purpose: r.purpose,
+			tier: r.tier,
+			amount: r.amount,
+			status: r.status,
+			providerOrderNo: r.provider_order_no,
+			tradeNo: r.trade_no,
+			channel: r.channel,
+			merchantFeeCents: r.merchant_fee_cents,
+			netCents: r.net_cents,
+			error: r.error,
+			createdAt: r.created_at,
+			expiresAt: r.expires_at,
+			paidAt: r.paid_at,
+			fulfilledAt: r.fulfilled_at
+		})),
+		total,
+		page: safePage,
+		pageSize: ADMIN_PAGE_SIZE,
+		pages
+	};
+}
+
+export interface AdminWebhookEventRow {
+	id: string;
+	providerOrderNo: string | null;
+	event: string | null;
+	signature: string | null;
+	verified: boolean;
+	headers: string | null;
+	payload: string;
+	receivedAt: number;
+}
+
+export async function adminWebhookEventsPage(
+	db: DB,
+	page: number
+): Promise<PageResult<AdminWebhookEventRow>> {
+	const totalRow = await first<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM payment_events');
+	const total = totalRow?.n ?? 0;
+	const pages = pageCount(total, ADMIN_PAGE_SIZE);
+	const safePage = Math.min(Math.max(1, page), pages);
+	const offset = (safePage - 1) * ADMIN_PAGE_SIZE;
+
+	const rows = await all<{
+		id: string;
+		provider_order_no: string | null;
+		event: string | null;
+		signature: string | null;
+		verified: number;
+		headers: string | null;
+		payload: string;
+		received_at: number;
+	}>(
+		db,
+		`SELECT id, provider_order_no, event, signature, verified, headers, payload, received_at
+		 FROM payment_events
+		 ORDER BY received_at DESC, id DESC
+		 LIMIT ? OFFSET ?`,
+		ADMIN_PAGE_SIZE,
+		offset
+	);
+
+	return {
+		rows: rows.map((r) => ({
+			id: r.id,
+			providerOrderNo: r.provider_order_no,
+			event: r.event,
+			signature: r.signature,
+			verified: r.verified === 1,
+			headers: r.headers,
+			payload: r.payload,
+			receivedAt: r.received_at
 		})),
 		total,
 		page: safePage,

@@ -27,6 +27,7 @@ const STATIC_FILE = /\.(?:svg|png|webp|jpg|jpeg|gif|ico|woff2?|css|js|map|txt|we
 function isExemptPath(pathname: string): boolean {
 	return (
 		pathname === '/api/cron' ||
+		pathname === '/api/webhooks/gkas' ||
 		pathname.startsWith('/_app/') ||
 		pathname.startsWith('/fonts/') ||
 		pathname.startsWith('/illustrations/') ||

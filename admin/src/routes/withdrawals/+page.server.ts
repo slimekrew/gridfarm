@@ -1,6 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { adminAdvance } from '#lib/server/engine';
+import { sendWithdrawalViaGkas } from '#lib/server/payments';
 import { adminWithdrawalsPage, normaliseStatusFilter, parsePage, WITHDRAWAL_STATUS_FILTERS } from '#lib/server/admin';
 import { db as getDb } from '#lib/server/bindings';
 
@@ -21,13 +22,19 @@ export const actions: Actions = {
 
 		const form = await request.formData();
 		const id = String(form.get('id') ?? '');
-		const action = String(form.get('action') ?? '') as 'approve' | 'send' | 'reject';
+		const action = String(form.get('action') ?? '') as 'approve' | 'send' | 'reject' | 'gkas';
+
+		if (action === 'gkas') {
+			const result = await sendWithdrawalViaGkas(db, id);
+			if (!result.ok) return fail(400, { error: result.error });
+			return { ok: true, status: result.status, providerOrderNo: result.providerOrderNo };
+		}
 
 		if (!['approve', 'send', 'reject'].includes(action)) {
 			return fail(400, { error: 'Unknown action.' });
 		}
 
-		const result = await adminAdvance(db, id, action);
+		const result = await adminAdvance(db, id, action as 'approve' | 'send' | 'reject');
 		if (!result.ok) return fail(400, { error: result.error });
 		return { ok: true, status: result.data.status };
 	}

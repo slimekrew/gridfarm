@@ -39,7 +39,9 @@
 		"PUBLIC_APP_NAME": "EarnValley",
 		"PUBLIC_APP_URL": "https://earnvalley.xyz",
 		"PUBLIC_TURNSTILE_SITE_KEY": "0x4AAAAAAGyJtFXJOhmvMh7K",
-		"TURNSTILE_HOSTNAMES": "earnvalley.xyz,www.earnvalley.xyz,gridfarm.kenstaana503.workers.dev"
+		"TURNSTILE_HOSTNAMES": "earnvalley.xyz,www.earnvalley.xyz,gridfarm.kenstaana503.workers.dev",
+		"GKAS_RELAY_URL": "https://gkas-relay.earnvalley.xyz",
+		"GKAS_WEBHOOK_URL": "https://gridfarm.kenstaana503.workers.dev/api/webhooks/gkas"
 	},
 	"ratelimits": [
 		{

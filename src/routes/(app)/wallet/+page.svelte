@@ -9,6 +9,7 @@
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
 	const earned = $derived(data.account?.earned ?? 0);
+	const hasPayout = $derived(Boolean(data.gcash && data.payoutName));
 
 	let amount = $state<number>(WITHDRAW.min);
 
@@ -16,7 +17,7 @@
 	const net = $derived(netOf(amount || 0));
 	const short = $derived(Math.max(0, Math.min(earned, data.withdraw.max)));
 	const armable = $derived(
-		data.state.canRequest && data.state.hasFarm && earned >= data.withdraw.min
+		data.state.canRequest && data.state.hasFarm && earned >= data.withdraw.min && hasPayout
 	);
 
 	const statusTone: Record<string, string> = {
@@ -36,6 +37,8 @@
 			);
 		} else if (form && 'cancelled' in form && form.cancelled) {
 			toast('info', 'Payout request cancelled — funds returned to your balance.');
+		} else if (form && 'savedPayout' in form && form.savedPayout) {
+			toast('success', 'GCash payout details saved.');
 		}
 	});
 </script>
@@ -70,6 +73,72 @@
 			{money(data.account?.lifetimeEarned ?? 0)} all time · {money(data.account?.held ?? 0)} in review
 		</p>
 	</div>
+
+	<!-- Payout account: GCash number + account name saved for cash-outs -->
+	<section class="enter panel p-5">
+		<div class="flex flex-wrap items-start justify-between gap-2">
+			<div>
+				<h2 class="flex items-center gap-2 text-lg">
+					<span class="grid h-8 w-8 place-items-center rounded-xl bg-forest-100 text-forest-600">
+						<Icon name="phone" size={16} />
+					</span>
+					Payout details
+				</h2>
+				<p class="mt-1.5 text-sm text-ink-500">
+					GCash number and account name used for cash-outs. Locked after your first payout request.
+				</p>
+			</div>
+			{#if data.gcashLocked}
+				<span class="inline-flex items-center gap-1 rounded-full bg-honey-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-honey-600">
+					<Icon name="lock" size={10} />
+					locked
+				</span>
+			{/if}
+		</div>
+		<form method="POST" action="?/savePayout" class="mt-4 grid gap-3 sm:grid-cols-[1fr_1.2fr_auto] sm:items-end">
+			<label class="block">
+				<span class="mb-1.5 block text-sm font-medium text-ink-700">GCash number</span>
+				<input
+					name="gcash"
+					type="tel"
+					inputmode="numeric"
+					autocomplete="tel"
+					required
+					value={data.gcash ?? ''}
+					readonly={data.gcashLocked}
+					class="w-full rounded-xl border border-line-strong bg-tray px-4 py-3 text-base tracking-wide transition focus:border-forest-500 focus:ring-4 focus:ring-forest-500/15 read-only:opacity-60"
+					placeholder="09171234567"
+				/>
+			</label>
+			<label class="block">
+				<span class="mb-1.5 block text-sm font-medium text-ink-700">Account name</span>
+				<input
+					name="name"
+					type="text"
+					autocomplete="name"
+					required
+					value={data.payoutName ?? ''}
+					readonly={data.gcashLocked && Boolean(data.payoutName)}
+					class="w-full rounded-xl border border-line-strong bg-tray px-4 py-3 text-base transition focus:border-forest-500 focus:ring-4 focus:ring-forest-500/15 read-only:opacity-60"
+					placeholder="Juan Dela Cruz"
+				/>
+			</label>
+			<button
+				type="submit"
+				disabled={data.gcashLocked && Boolean(data.payoutName)}
+				class="pressable inline-flex items-center justify-center gap-1.5 rounded-full bg-forest-700 px-4 py-3 text-sm font-bold text-white hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
+			>
+				<Icon name="check" size={14} />
+				Save details
+			</button>
+		</form>
+		{#if data.gcashLocked}
+			<p class="mt-2.5 flex items-center gap-1.5 text-xs font-medium text-honey-600">
+				<Icon name="lock" size={12} />
+				Payout details are locked after your first payout request.
+			</p>
+		{/if}
+	</section>
 
 	<div class="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
 		<!-- Cash out -->
@@ -173,29 +242,16 @@
 						{/each}
 					</div>
 
-					<label class="block">
-						<span class="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-ink-700">
-							<Icon name="phone" size={14} class="text-ink-400" />
-							GCash number
-						</span>
-						<input
-							name="destination"
-							type="tel"
-							inputmode="numeric"
-							autocomplete="tel"
-							required
-							value={data.gcash ?? ''}
-							readonly={data.gcashLocked}
-							class="w-full rounded-xl border border-line-strong bg-tray px-4 py-3 text-base tracking-wide transition focus:border-forest-500 focus:ring-4 focus:ring-forest-500/15 read-only:opacity-60"
-							placeholder="0917 123 4567…"
-						/>
-						{#if data.gcashLocked}
-							<span class="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-honey-600">
-								<Icon name="lock" size={12} />
-								Locked after your first payout.
-							</span>
-						{/if}
-					</label>
+					<div class="recessed px-4 py-3.5 text-sm">
+						<div class="flex items-center justify-between gap-3">
+							<span class="text-ink-500">Paid to GCash</span>
+							{#if hasPayout}
+								<span class="num font-semibold text-ink-800">{data.gcash} · {data.payoutName}</span>
+							{:else}
+								<span class="font-semibold text-coral-600">Add payout details above</span>
+							{/if}
+						</div>
+					</div>
 
 					<div class="recessed px-4 py-3.5 text-sm">
 						<div class="flex justify-between text-ink-500">
@@ -327,9 +383,11 @@
 							<p class="truncate text-ink-700">{row.note ?? row.kind.toLowerCase()}</p>
 							<p class="num text-xs text-ink-400">{shortDateTime(row.createdAt)}</p>
 						</div>
-						<span class="num shrink-0 font-semibold {row.amount >= 0 ? 'text-forest-600' : 'text-ink-500'}">
-							{row.amount >= 0 ? '+' : ''}{money(row.amount)}
-						</span>
+						{#if row.amount !== 0}
+							<span class="num shrink-0 font-semibold {row.amount >= 0 ? 'text-forest-600' : 'text-ink-500'}">
+								{row.amount >= 0 ? '+' : ''}{money(row.amount)}
+							</span>
+						{/if}
 					</li>
 				{/each}
 			</ul>

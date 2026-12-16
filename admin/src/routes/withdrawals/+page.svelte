@@ -82,10 +82,19 @@
 										</span>
 									{/if}
 								</div>
-								<p class="mt-1.5 text-sm text-ink-600">{row.email} → <span class="num">{row.destination}</span></p>
+								<p class="mt-1.5 text-sm text-ink-600">
+									{row.email} → <span class="num">{row.destination}</span>
+									{#if row.payoutName}<span class="text-ink-500"> · {row.payoutName}</span>{/if}
+								</p>
 								<p class="num text-xs text-ink-400">
 									net {money(row.net)} · fee {money(row.fee)} · requested {shortDateTime(row.createdAt)}
 								</p>
+								{#if row.providerOrderNo}
+									<p class="num text-xs text-ink-500">GKAS order {row.providerOrderNo}</p>
+								{/if}
+								{#if row.payoutError}
+									<p class="mt-1 text-xs font-medium text-coral-600">{row.payoutError}</p>
+								{/if}
 							</div>
 
 							{#if row.status === 'REQUESTED' || row.status === 'PROCESSING'}
@@ -103,15 +112,28 @@
 											</button>
 										</form>
 									{/if}
+									{#if !row.providerOrderNo}
+										<form method="POST" action="?/advance">
+											<input type="hidden" name="id" value={row.id} />
+											<input type="hidden" name="action" value="gkas" />
+											<button
+												class="pressable inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-teal-500 to-forest-500 px-3.5 py-1.5 text-xs font-bold text-white hover:brightness-105"
+												type="submit"
+											>
+												<Icon name="arrow-up-right" size={12} />
+												Send via GKAS
+											</button>
+										</form>
+									{/if}
 									<form method="POST" action="?/advance">
 										<input type="hidden" name="id" value={row.id} />
 										<input type="hidden" name="action" value="send" />
 										<button
-											class="pressable inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-teal-500 to-forest-500 px-3.5 py-1.5 text-xs font-bold text-white hover:brightness-105"
+											class="pressable inline-flex items-center gap-1 rounded-full border border-line-strong bg-card px-3.5 py-1.5 text-xs font-semibold text-ink-700 hover:border-forest-400"
 											type="submit"
 										>
-											<Icon name="arrow-up-right" size={12} />
-											Mark sent
+											<Icon name="check" size={12} />
+											Mark sent (manual)
 										</button>
 									</form>
 									{#if rejectId === row.id}

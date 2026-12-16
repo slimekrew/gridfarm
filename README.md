@@ -114,20 +114,36 @@ https://gridfarm-admin.kenstaana503.workers.dev.
 | `/` | Landing page with the ladder |
 | `/register`, `/login` | Email + password (Turnstile protected) |
 | `/dashboard` | Balances, daily output, active farms, next window |
-| `/farm` | 16-slot farm grid with a buy dialog |
-| `/wallet` | Top up, request a payout, history, ledger |
+| `/farm` | 16-slot farm grid; purchases create a GKAS GCash/QRPh checkout (15-minute expiry) |
+| `/wallet` | Payout details (GCash number + account name), cash-out request, history, ledger |
 | `/bonus` | The four welcome-bonus stages |
 | `/api/cron` | Secret-guarded daily tick |
+| `/api/webhooks/gkas` | GKAS webhook receiver (HMAC verified, raw requests logged) |
 
 The admin payout desk is not hosted on the app domain or app Worker. It lives on
 its own Worker (`admin/`, name `gridfarm-admin`), reachable only through its
 `workers.dev` URL, and binds the same D1 database. Admin sessions are host-scoped
 cookies on that host; non-admin logins are rejected there. The admin has the
 payout queue (`/`), all withdrawal requests oldest-first (`/withdrawals`),
-users with balances (`/users`), and dashboard popup settings (`/popup`); every
-list is paged 10 per page. The dashboard popup is shown once per site load and
-uses fixed crop artwork that cannot be changed from the admin. Apply
-`migrations/0005_popup.sql`. The main site has no admin links or `/admin` route.
+users with balances (`/users`), payments and raw webhook logs (`/payments`),
+and dashboard popup settings (`/popup`); every list is paged 10 per page. The
+dashboard popup is shown once per site load and uses fixed crop artwork that
+cannot be changed from the admin. Apply `migrations/0005_popup.sql` and
+`migrations/0006_gkas.sql`. The main site has no admin links or `/admin` route.
+
+## Payments (GKAS B2B Gateway)
+
+- **Farm checkout**: `/farm` buy creates a local `payment_orders` row and a GKAS Pay-In (`POST /api/v1/pay/order`, channel `GCASH`), then redirects to the returned `paymentUrl`. Pending orders expire locally after 15 minutes (`expireStaleOrders`); a late `success` webhook still settles.
+- **Settlement**: GKAS webhooks hit `/api/webhooks/gkas` on the Worker. Signature `X-GKAS-Signature: sha256=<hmac>` is verified against `GKAS_API_KEY` over the raw body. Every request (valid or invalid) is stored in `payment_events`. Verified callbacks re-check `GET /order` before fulfilling: amount must match, the order is claimed `PENDING/EXPIRED → PAID`, then the slot is granted (`farms.payment_order_id` unique) and the order marked `FULFILLED`. If the slot filled in the meantime the paid amount is credited to `available`.
+- **Payouts**: `/withdrawals` admin has **Send via GKAS** (`POST /api/v1/proxy/order`, amount = net, recipient `09...` GCash + account name saved on `/wallet`). Net must be ≥ ₱100; below that use manual send. Payout webhooks mark the withdrawal `SENT` and release the hold.
+- **Egress relay**: Cloudflare Workers cannot call GKAS directly because GKAS IP-whitelists callers. `relay/server.mjs` runs on the whitelisted host, listens on `127.0.0.1:8788`, and is exposed via the Cloudflare Tunnel `gkas-relay.earnvalley.xyz` (zone configuration rule sets security level `essentially_off` for that host so Under Attack Mode doesn't challenge API traffic). It accepts only `/pay/order`, `/proxy/order`, `/order`, `/balance` with `Authorization: Bearer $RELAY_SECRET`.
+  ```bash
+  # relay env: /sec/root/.gkas-relay.env (GKAS_API_KEY, RELAY_SECRET, GKAS_BASE, PORT, CLOUDFLARE_TUNNEL_TOKEN)
+  setsid nohup env $(grep -v '^CLOUDFLARE_TUNNEL_TOKEN=' /sec/root/.gkas-relay.env | xargs) node relay/server.mjs > /sec/root/gkas-relay.log 2>&1 < /dev/null &
+  setsid nohup env CLOUDFLARE_TUNNEL_TOKEN=$(grep '^CLOUDFLARE_TUNNEL_TOKEN=' /sec/root/.gkas-relay.env | cut -d= -f2) cloudflared tunnel run --token "$CLOUDFLARE_TUNNEL_TOKEN" > /sec/root/cloudflared-gkas.log 2>&1 < /dev/null &
+  ```
+- **Secrets on both Workers (`gridfarm` and `gridfarm-admin`)**: `GKAS_API_KEY`, `GKAS_RELAY_SECRET`. Vars: `GKAS_RELAY_URL=https://gkas-relay.earnvalley.xyz`, `GKAS_WEBHOOK_URL=https://gridfarm.kenstaana503.workers.dev/api/webhooks/gkas` (workers.dev avoids Under Attack Mode on the apex).
+- **Phone format**: GKAS accepts `09XXXXXXXXX`, `+639XXXXXXXXX`, and `639XXXXXXXXX` for pay-outs; the site stores and sends canonical `09XXXXXXXXX`.
 
 ## Security
 
@@ -139,8 +155,9 @@ uses fixed crop artwork that cannot be changed from the admin. Apply
 
 ## Known gaps
 
-- No payment provider. `deposit()` is a simulated top-up.
 - No OTP. The phone number is normalised and unique, but not verified by SMS.
+- GKAS pay-outs below ₱100 net cannot be sent through the API; use the manual
+  mark-sent action for tiny withdrawals.
 - `config.alias` in `vite.config.ts` is deprecated by SvelteKit 3 in favour of
   subpath imports. It still builds; the bundler needs the alias to resolve `#lib`
   because rolldown does not append `.ts` to package-import targets.

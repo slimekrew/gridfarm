@@ -17,6 +17,7 @@ export interface SessionUser {
 	activeDays: number;
 	gcash: string | null;
 	gcashLocked: boolean;
+	payoutName: string | null;
 	referralCode: string | null;
 }
 
@@ -46,6 +47,7 @@ interface UserRow {
 	last_active_day: string | null;
 	gcash_number: string | null;
 	gcash_locked: number;
+	payout_name: string | null;
 	referral_code: string | null;
 }
 
@@ -73,6 +75,7 @@ function toSessionUser(row: UserRow): SessionUser {
 		activeDays: row.active_days,
 		gcash: row.gcash_number,
 		gcashLocked: row.gcash_locked === 1,
+		payoutName: row.payout_name ?? null,
 		referralCode: row.referral_code
 	};
 }

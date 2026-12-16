@@ -12,6 +12,10 @@ declare global {
 			TURNSTILE_HOSTNAMES?: string;
 			RATE_LIMITER: RateLimit;
 			AUTH_RATE_LIMITER: RateLimit;
+			GKAS_API_KEY?: string;
+			GKAS_RELAY_URL?: string;
+			GKAS_RELAY_SECRET?: string;
+			GKAS_WEBHOOK_URL?: string;
 		}
 	}
 

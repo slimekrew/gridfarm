@@ -13,7 +13,6 @@
 	let open = $state(false);
 	let selected = $state<TierId>('t1');
 	let paying = $state(false);
-	let bypass = false;
 
 	const tiers = $derived(data.tiers);
 	const selectedTier = $derived(tiers.find((t) => t.id === selected) ?? tiers[0]);
@@ -24,7 +23,6 @@
 	function pick(id: TierId) {
 		selected = id;
 		paying = false;
-		bypass = false;
 		open = true;
 	}
 
@@ -35,20 +33,20 @@
 
 	$effect(() => {
 		if (form?.error) toast('error', form.error);
-		else if (form?.bought) toast('success', 'Payment confirmed — farm planted. First payout in 24 hours.');
+		else if (form && 'checked' in form && form.checked) {
+			if (form.boughtTiers && form.boughtTiers.length > 0) {
+				toast('success', 'Payment confirmed — farm planted. First payout in 24 hours.');
+			} else {
+				toast('info', 'No confirmed payment yet. If you just paid, wait a moment and check again.');
+			}
+		}
 	});
 
-	function handleSubmit(event: SubmitEvent) {
-		if (bypass) return;
-		event.preventDefault();
+	function handleSubmit() {
 		paying = true;
-		// Simulated payment gateway: the real provider redirect slots in here later.
-		setTimeout(() => {
-			bypass = true;
-			paying = false;
-			(event.target as HTMLFormElement).requestSubmit();
-		}, 1100);
 	}
+
+	const pendingTier = (id: string | null) => data.tiers.find((t) => t.id === id) ?? null;
 </script>
 
 <svelte:head>
@@ -67,6 +65,57 @@
 			<p class="mt-1.5 text-sm text-ink-500">Sixteen slots. Each farm pays itself every 24 hours.</p>
 		</div>
 	</div>
+
+	{#if data.pendingOrders.length > 0}
+		<section class="panel p-4 sm:p-5">
+			<div class="flex flex-wrap items-center justify-between gap-2">
+				<h2 class="flex items-center gap-2 text-base font-semibold">
+					<span class="grid h-7 w-7 place-items-center rounded-lg bg-honey-100 text-honey-600">
+						<Icon name="clock" size={15} />
+					</span>
+					Pending GCash payments
+				</h2>
+				<form method="POST" action="?/check">
+					<button
+						type="submit"
+						class="pressable inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-card px-3.5 py-1.5 text-xs font-semibold text-ink-600 hover:border-forest-400 hover:text-forest-700"
+					>
+						<Icon name="refresh" size={13} />
+						I've paid — check payment
+					</button>
+				</form>
+			</div>
+			<ul class="mt-3 divide-y divide-line">
+				{#each data.pendingOrders as order}
+					{@const tier = pendingTier(order.tier)}
+					<li class="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+						<div>
+							<p class="font-semibold text-ink-800">
+								{tier?.name ?? 'Farm'} slot · <span class="num">{money(order.amount)}</span>
+								<span class="ml-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider {order.status === 'EXPIRED'
+									? 'bg-coral-100 text-coral-600'
+									: 'bg-honey-100 text-honey-600'}">
+									{order.status === 'EXPIRED' ? 'expired' : 'awaiting payment'}
+								</span>
+							</p>
+							<p class="num text-xs text-ink-400">
+								Order {order.providerOrderNo ?? order.id} · {order.status === 'EXPIRED' ? 'expired' : 'expires'} {new Date(order.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+							</p>
+						</div>
+						{#if order.status === 'PENDING' && order.paymentUrl}
+							<a
+								href={order.paymentUrl}
+								class="pressable inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-teal-500 to-forest-500 px-3.5 py-1.5 text-xs font-bold text-white hover:brightness-105"
+							>
+								<Icon name="arrow-up-right" size={12} />
+								Complete payment
+							</a>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
 
 	<div class="stagger space-y-3">
 		{#each tiers as tier}
@@ -200,7 +249,7 @@
 				</div>
 			</dl>
 
-			<!-- Payment method card: sandbox until the provider is wired in. -->
+			<!-- Payment method card: real GKAS Pay-In checkout. -->
 			<div class="mt-3 flex items-center gap-3 rounded-xl border border-line bg-tray p-3">
 				<img
 					src="/illustrations/credit-card.svg"
@@ -210,8 +259,10 @@
 					class="h-12 w-auto shrink-0 object-contain"
 				/>
 				<div class="min-w-0">
-					<p class="text-sm font-semibold text-ink-800">GCash / Card checkout</p>
-					<p class="text-xs text-ink-500">Test mode — no real charge. You'll be sent to the payment link here.</p>
+					<p class="text-sm font-semibold text-ink-800">GCash / QRPh checkout</p>
+					<p class="text-xs text-ink-500">
+						You'll be sent to GKAS's secure payment page. The slot activates once payment is confirmed.
+					</p>
 				</div>
 			</div>
 
@@ -230,7 +281,7 @@
 				>
 					{#if paying}
 						<Icon name="refresh" size={15} class="spin-slow" />
-						Processing…
+						Opening GCash…
 					{:else}
 						<Icon name="banknote" size={15} />
 						Pay {money(selectedTier.price)}

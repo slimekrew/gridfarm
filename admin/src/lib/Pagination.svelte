@@ -6,18 +6,20 @@
 		pages,
 		total,
 		basePath,
-		status
+		status,
+		pageParam = 'page'
 	}: {
 		page: number;
 		pages: number;
 		total: number;
 		basePath: string;
 		status?: string;
+		pageParam?: string;
 	} = $props();
 
 	function hrefFor(target: number): string {
 		const params = new URLSearchParams();
-		if (target > 1) params.set('page', String(target));
+		if (target > 1) params.set(pageParam, String(target));
 		if (status && status !== 'ALL') params.set('status', status);
 		const query = params.toString();
 		return query ? `${basePath}?${query}` : basePath;
