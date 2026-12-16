@@ -3,10 +3,28 @@
 	import type { LayoutData } from './$types';
 	import { page, navigating } from '$app/state';
 	import { money } from '#lib/format';
+	import { TIER_BY_ID } from '#lib/config';
+	import { toast } from '#lib/toast.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import Brand from '#lib/components/Brand.svelte';
 
 	let { data, children }: { data: LayoutData; children: Snippet } = $props();
+
+	let lastSettledKey = '';
+	$effect(() => {
+		const settled = data.settledPayments ?? [];
+		if (settled.length === 0) return;
+		const key = settled.map((row) => row.orderId).join(',');
+		if (key === lastSettledKey) return;
+		lastSettledKey = key;
+		const names = settled.map((row) => TIER_BY_ID[row.tier]?.name ?? 'Farm');
+		toast(
+			'success',
+			settled.length === 1
+				? `Payment confirmed — ${names[0]} farm planted. First payout in 24 hours.`
+				: `Payment confirmed — ${settled.length} farms planted. First payout in 24 hours.`
+		);
+	});
 
 	const baseNav = [
 		{ href: '/dashboard', label: 'Home', icon: 'grid' as const },

@@ -42,6 +42,7 @@ export interface PaymentOrderRow {
 	expires_at: number;
 	paid_at: number | null;
 	fulfilled_at: number | null;
+	last_checked_at: number | null;
 	updated_at: number;
 }
 
@@ -404,33 +405,102 @@ export async function reconcilePayInByProviderOrderNo(db: DB, providerOrderNo: s
 	await reconcilePayInByOrder(db, order);
 }
 
-/** User-triggered "check payment" pass across recent orders. */
+export interface ReconcileOptions {
+	/** Skip the throttle (manual "check payment" button). */
+	force?: boolean;
+	/** Minimum gap between gateway checks for one order. Default 0. */
+	minIntervalMs?: number;
+	/** Maximum orders checked in this pass. Clamped to 1..12. Default 6. */
+	limit?: number;
+}
+
+export interface ReconcileResult {
+	boughtTiers: TierId[];
+	settled: Array<{ orderId: string; tier: TierId }>;
+	checked: number;
+}
+
+/** Orders that may still settle at GKAS: pending, transient PAID, or expired < 2h ago. */
+const RECENT_EXPIRED_MS = 2 * 60 * 60 * 1000;
+
+/** Reconciles a user's recent farm orders against GKAS GET /order. */
 export async function reconcileUserOrders(
 	db: DB,
-	userId: string
-): Promise<{ boughtTiers: TierId[]; checked: number }> {
+	userId: string,
+	options: ReconcileOptions = {}
+): Promise<ReconcileResult> {
 	await expireStaleOrders(db, userId);
+	const now = Date.now();
+	const limit = Math.max(1, Math.min(options.limit ?? 6, 12));
+	const minIntervalMs = options.minIntervalMs ?? 0;
 	const rows = await all<PaymentOrderRow>(
 		db,
 		`SELECT * FROM payment_orders
 		 WHERE user_id = ? AND purpose = 'farm' AND provider_order_no IS NOT NULL
 		   AND (status IN ('PENDING', 'PAID')
 		        OR (status = 'EXPIRED' AND expires_at > ?))
-		 ORDER BY created_at DESC LIMIT 6`,
+		 ORDER BY created_at DESC LIMIT 12`,
 		userId,
-		Date.now() - 60 * 60 * 1000
+		now - RECENT_EXPIRED_MS
 	);
+	const candidates = rows
+		.filter((row) => options.force || !row.last_checked_at || now - row.last_checked_at >= minIntervalMs)
+		.slice(0, limit);
+
 	const bought: TierId[] = [];
+	const settled: Array<{ orderId: string; tier: TierId }> = [];
 	let checked = 0;
-	for (const row of rows) {
+	for (const row of candidates) {
 		const before = row.status;
+		await run(
+			db,
+			'UPDATE payment_orders SET last_checked_at = ? WHERE id = ?',
+			now,
+			row.id
+		);
 		const res = await reconcilePayInByOrder(db, row);
 		if (res.checked) checked += 1;
 		if (res.settled && before !== 'FULFILLED' && res.tier) {
 			bought.push(res.tier);
+			settled.push({ orderId: row.id, tier: res.tier });
 		}
 	}
-	return { boughtTiers: bought, checked };
+	return { boughtTiers: bought, settled, checked };
+}
+
+/**
+ * Scheduled sweep across users: checks recent unsettled pay-ins so a user who
+ * pays and closes the tab still gets the farm without waiting to return.
+ */
+export async function reconcileStaleOrders(
+	db: DB,
+	limit = 40
+): Promise<{ checked: number; settled: Array<{ orderId: string; tier: TierId; userId: string }> }> {
+	const now = Date.now();
+	const rows = await all<PaymentOrderRow>(
+		db,
+		`SELECT * FROM payment_orders
+		 WHERE purpose = 'farm' AND provider_order_no IS NOT NULL
+		   AND (status IN ('PENDING', 'PAID')
+		        OR (status = 'EXPIRED' AND expires_at > ?))
+		   AND (last_checked_at IS NULL OR last_checked_at <= ?)
+		 ORDER BY created_at DESC LIMIT ?`,
+		now - RECENT_EXPIRED_MS,
+		now - 30_000,
+		Math.max(1, Math.min(limit, 100))
+	);
+	let checked = 0;
+	const settled: Array<{ orderId: string; tier: TierId; userId: string }> = [];
+	for (const row of rows) {
+		const before = row.status;
+		await run(db, 'UPDATE payment_orders SET last_checked_at = ? WHERE id = ?', now, row.id);
+		const res = await reconcilePayInByOrder(db, row);
+		if (res.checked) checked += 1;
+		if (res.settled && before !== 'FULFILLED' && res.tier) {
+			settled.push({ orderId: row.id, tier: res.tier, userId: row.user_id });
+		}
+	}
+	return { checked, settled };
 }
 
 /** Sends an approved withdrawal through GKAS Pay-Out. */

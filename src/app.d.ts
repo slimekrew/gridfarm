@@ -23,6 +23,8 @@ declare global {
 		interface Locals {
 			user: import('#lib/server/auth').SessionUser | null;
 			account: import('#lib/server/auth').AccountSnapshot | null;
+			/** Farm pay-ins settled by the automatic return-check during this request. */
+			settledPayments: Array<{ orderId: string; tier: import('#lib/config').TierId }>;
 		}
 	}
 }

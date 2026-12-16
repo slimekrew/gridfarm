@@ -47,7 +47,7 @@ export const actions: Actions = {
 
 	check: async ({ locals }) => {
 		const db = getDb();
-		const result = await reconcileUserOrders(db, locals.user!.id);
+		const result = await reconcileUserOrders(db, locals.user!.id, { force: true, limit: 6 });
 		return { checked: true, boughtTiers: result.boughtTiers };
 	}
 };

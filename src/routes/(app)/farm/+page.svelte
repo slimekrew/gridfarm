@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Dialog } from 'bits-ui';
+	import { invalidateAll } from '$app/navigation';
 	import type { PageData, ActionData } from './$types';
 	import { money } from '#lib/format';
 	import type { TierId } from '#lib/config';
@@ -40,6 +41,35 @@
 				toast('info', 'No confirmed payment yet. If you just paid, wait a moment and check again.');
 			}
 		}
+	});
+
+	/** Bounded auto-retry while a pending payment is on screen (server throttles gateway calls). */
+	let pollDeadline = 0;
+	$effect(() => {
+		const hasPending = data.pendingOrders.length > 0;
+		if (!hasPending) {
+			pollDeadline = 0;
+			return;
+		}
+		const now = Date.now();
+		if (pollDeadline === 0 || now > pollDeadline) pollDeadline = now + 90_000;
+		const timer = setInterval(() => {
+			if (Date.now() <= pollDeadline) void invalidateAll();
+		}, 5000);
+		return () => clearInterval(timer);
+	});
+
+	/** Returning from the gateway tab (back button, tab switch) refreshes status. */
+	$effect(() => {
+		const refresh = () => {
+			if (document.visibilityState === 'visible') void invalidateAll();
+		};
+		window.addEventListener('focus', refresh);
+		document.addEventListener('visibilitychange', refresh);
+		return () => {
+			window.removeEventListener('focus', refresh);
+			document.removeEventListener('visibilitychange', refresh);
+		};
 	});
 
 	function handleSubmit() {

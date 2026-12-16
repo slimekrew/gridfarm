@@ -13,5 +13,5 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 	await accrueFarms(db, locals.user.id);
 	const account = await getAccount(db, locals.user.id);
 
-	return { user: locals.user, account };
+	return { user: locals.user, account, settledPayments: locals.settledPayments ?? [] };
 };

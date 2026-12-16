@@ -1,6 +1,7 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { runDailyTick } from '#lib/server/engine';
+import { reconcileStaleOrders } from '#lib/server/payments';
 import { cronSecret, db as getDb } from '#lib/server/bindings';
 
 /**
@@ -33,7 +34,14 @@ export const POST: RequestHandler = async ({ request, url }) => {
 	}
 
 	const summary = await runDailyTick(db);
-	return json(summary);
+	let payments: { checked: number; settled: number } = { checked: 0, settled: 0 };
+	try {
+		const swept = await reconcileStaleOrders(db, 50);
+		payments = { checked: swept.checked, settled: swept.settled.length };
+	} catch {
+		// Payment reconciliation is best-effort; the daily tick already committed.
+	}
+	return json({ ...summary, payments });
 };
 
 export const GET: RequestHandler = async () => {

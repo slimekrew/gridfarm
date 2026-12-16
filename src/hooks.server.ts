@@ -4,6 +4,7 @@ import { env } from 'cloudflare:workers';
 import { arcisHandle } from '@arcis/node/sveltekit';
 import { resolveSession, touchActiveDay, destroySession, SESSION_COOKIE } from '#lib/server/auth';
 import { bindingsAvailable, db as getDb } from '#lib/server/bindings';
+import { reconcileUserOrders } from '#lib/server/payments';
 
 const CSP = [
 	"default-src 'self'",
@@ -85,6 +86,7 @@ const authHandle: Handle = async ({ event, resolve }) => {
 		// serving a half-dead app that silently loses money.
 		event.locals.user = null;
 		event.locals.account = null;
+		event.locals.settledPayments = [];
 		return resolve(event);
 	}
 
@@ -92,9 +94,30 @@ const authHandle: Handle = async ({ event, resolve }) => {
 	const sessionId = event.cookies.get(SESSION_COOKIE);
 	const user = await resolveSession(db, sessionId);
 
+	event.locals.settledPayments = [];
 	if (user) {
 		await touchActiveDay(db, user);
 		event.locals.user = user;
+
+		// Return-check: when a signed-in user loads a page (or SvelteKit asks for
+		// fresh data), reconcile their recent pending orders with GKAS before the
+		// page loads run, throttled per order and capped per request.
+		const isPageRequest =
+			event.request.method === 'GET' &&
+			!event.url.pathname.startsWith('/api/') &&
+			!isExemptPath(event.url.pathname);
+		if (isPageRequest) {
+			try {
+				const outcome = await reconcileUserOrders(db, user.id, {
+					minIntervalMs: 20_000,
+					limit: 3
+				});
+				event.locals.settledPayments = outcome.settled;
+			} catch {
+				// Verification is best-effort here; failures leave the order pending
+				// for the next load, the manual check, or the scheduled sweep.
+			}
+		}
 	} else {
 		event.locals.user = null;
 		if (sessionId) {
