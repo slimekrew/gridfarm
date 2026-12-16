@@ -12,8 +12,8 @@ export interface PopupSettings {
 export type PopupInput = Pick<PopupSettings, 'enabled' | 'title' | 'body' | 'ctaLabel' | 'ctaHref'>;
 
 export const POPUP_LIMITS = {
-	title: 80,
-	body: 600,
-	ctaLabel: 40,
-	ctaHref: 200
+	title: 160,
+	body: 1200,
+	ctaLabel: 50,
+	ctaHref: 500
 } as const;

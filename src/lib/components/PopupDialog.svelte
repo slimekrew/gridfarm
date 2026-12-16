@@ -69,10 +69,10 @@
 			</div>
 
 			<div class="p-5 sm:p-6">
-				<h2 id="dashboard-popup-title" class="text-2xl leading-tight">{popup.title}</h2>
-				<p id="dashboard-popup-body" class="mt-2 whitespace-pre-line text-sm leading-relaxed text-ink-600">
-					{popup.body}
-				</p>
+				<h2 id="dashboard-popup-title" class="text-2xl leading-tight">{@html popup.title}</h2>
+				<div id="dashboard-popup-body" class="mt-2 text-sm leading-relaxed text-ink-600">
+					{@html popup.body}
+				</div>
 
 				<div class="mt-5 flex flex-wrap items-center gap-2">
 					<a

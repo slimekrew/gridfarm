@@ -51,6 +51,7 @@
 
 			<label class="block">
 				<span class="mb-1.5 block text-sm font-medium text-ink-700">Title</span>
+				<span class="mb-1.5 block text-xs text-ink-400">Supports &lt;b&gt;bold&lt;/b&gt;, &lt;i&gt;italic&lt;/i&gt;, &lt;u&gt;underline&lt;/u&gt;, &lt;s&gt;strike&lt;/s&gt; and &lt;a href="https://..."&gt;links&lt;/a&gt;.</span>
 				<input
 					name="title"
 					type="text"
@@ -63,6 +64,7 @@
 
 			<label class="block">
 				<span class="mb-1.5 block text-sm font-medium text-ink-700">Message</span>
+				<span class="mb-1.5 block text-xs text-ink-400">Same markup allowed; line breaks are preserved.</span>
 				<textarea
 					name="body"
 					required
@@ -95,7 +97,7 @@
 						placeholder="/farm"
 						class="w-full rounded-xl border border-line-strong bg-tray px-4 py-3 text-base transition focus:border-forest-500 focus:ring-4 focus:ring-forest-500/15"
 					/>
-					<span class="mt-1 block text-xs text-ink-400">Same-site path only, e.g. /farm or /wallet.</span>
+					<span class="mt-1 block text-xs text-ink-400">Any link: https://..., mailto:, tel:, or a same-site path like /farm.</span>
 				</label>
 			</div>
 
@@ -128,8 +130,8 @@
 					</div>
 				</div>
 				<div class="p-4">
-					<h2 class="text-xl leading-tight">{data.popup.title}</h2>
-					<p class="mt-2 whitespace-pre-line text-sm leading-relaxed text-ink-600">{data.popup.body}</p>
+					<h2 class="text-xl leading-tight">{@html data.popup.title}</h2>
+					<div class="mt-2 text-sm leading-relaxed text-ink-600">{@html data.popup.body}</div>
 					<div class="mt-4 flex flex-wrap items-center gap-2">
 						<span class="inline-flex items-center gap-1.5 rounded-full bg-forest-700 px-3.5 py-2 text-xs font-bold text-white">
 							{data.popup.ctaLabel}
