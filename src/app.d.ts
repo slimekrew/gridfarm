@@ -7,7 +7,6 @@ declare global {
 			CRON_SECRET?: string;
 			PUBLIC_APP_NAME?: string;
 			PUBLIC_APP_URL?: string;
-			PUBLIC_ADMIN_URL?: string;
 		}
 	}
 

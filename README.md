@@ -103,8 +103,9 @@ header, so a bare `curl -X POST` returns 403 before the handler runs.
 
 It is safe to replay — `runDailyTick` claims `(day, kind)` in the `runs` table
 before doing any work, so a second call on the same day is a no-op. Admins can
-also run it from the admin payout desk at https://admin.earnvalley.xyz
-(separate Worker: `gridfarm-admin`, source in `admin/`).
+also run it from the admin payout desk on the separate Worker
+`gridfarm-admin` (source in `admin/`), reachable only at
+https://gridfarm-admin.kenstaana503.workers.dev.
 
 ## Routes
 
@@ -118,10 +119,11 @@ also run it from the admin payout desk at https://admin.earnvalley.xyz
 | `/bonus` | The four welcome-bonus stages |
 | `/api/cron` | Secret-guarded daily tick |
 
-The admin payout desk is no longer hosted on the app Worker. It lives on its own
-Worker (`admin/`, name `gridfarm-admin`) at `https://admin.earnvalley.xyz` and
-binds the same D1 database. Admin sessions are host-scoped cookies on that
-domain; non-admin logins are rejected there.
+The admin payout desk is not hosted on the app domain or app Worker. It lives on
+its own Worker (`admin/`, name `gridfarm-admin`), reachable only through its
+`workers.dev` URL, and binds the same D1 database. Admin sessions are host-scoped
+cookies on that host; non-admin logins are rejected there. The main site has no
+admin links or `/admin` route.
 
 ## Known gaps
 

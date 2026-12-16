@@ -23,7 +23,3 @@ export function cronSecret(): string {
 export function appUrl(): string {
 	return env.PUBLIC_APP_URL ?? 'https://earnvalley.xyz';
 }
-
-export function adminUrl(): string {
-	return env.PUBLIC_ADMIN_URL ?? 'https://admin.earnvalley.xyz';
-}

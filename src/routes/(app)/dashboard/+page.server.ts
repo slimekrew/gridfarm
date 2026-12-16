@@ -1,7 +1,7 @@
 import type { PageServerLoad } from './$types';
 import { activeSlotCounts, listFarms, withdrawState } from '#lib/server/engine';
 import { TIERS, TOTAL_SLOTS, WITHDRAW, TIER_BY_ID, REFERRAL } from '#lib/config';
-import { db as getDb, adminUrl } from '#lib/server/bindings';
+import { db as getDb } from '#lib/server/bindings';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	const db = getDb();
@@ -36,7 +36,6 @@ export const load: PageServerLoad = async ({ locals }) => {
 		starterDaily: cheapest.daily,
 		withdrawMin: WITHDRAW.min,
 		referralPercent: REFERRAL.percentLabel,
-		topTierDaily: TIER_BY_ID.t4.daily,
-		adminUrl: adminUrl()
+		topTierDaily: TIER_BY_ID.t4.daily
 	};
 };
