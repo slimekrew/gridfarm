@@ -19,7 +19,7 @@
 
 import type { DB } from './db';
 import { all, first, guardedUpdate, newId, recordLedger, run } from './db';
-import { dayKey, addDays } from '#lib/format';
+import { dayKey, addDays, manilaDayBounds, manilaHour } from '#lib/format';
 import {
 	PAYOUT_INTERVAL_MS,
 	REFERRAL,
@@ -328,30 +328,48 @@ async function payReferral(
 
 export type WithdrawSource = 'earned' | 'credit';
 
+export interface OpenWithdrawal {
+	id: string;
+	amount: number;
+	net: number;
+	status: string;
+	source: WithdrawSource;
+	createdAt: number;
+}
+
 export interface WithdrawState {
-	/** An order that is still open — requested or processing. */
-	open: {
-		id: string;
-		amount: number;
-		net: number;
-		status: string;
-		source: WithdrawSource;
-		createdAt: number;
-	} | null;
+	/** Orders still open — requested or processing. */
+	open: OpenWithdrawal[];
 	lastAt: number | null;
-	nextEligibleAt: number | null;
 	hasFarm: boolean;
+	dailyCount: number;
+	dailyLimit: number;
+	windowOpen: boolean;
 	canRequest: boolean;
 	reason: string | null;
 }
 
+/** Message shown outside the 11:00–23:00 Asia/Manila cash-out window. */
+export function cashoutClosedMessage(now: number = Date.now()): string {
+	return manilaHour(now) >= WITHDRAW.windowEndHour
+		? 'You can cash out again tomorrow at 11am, ph time.'
+		: 'You can withdraw later at 11am.';
+}
+
+export function isCashoutWindowOpen(now: number = Date.now()): boolean {
+	const hour = manilaHour(now);
+	return hour >= WITHDRAW.windowStartHour && hour < WITHDRAW.windowEndHour;
+}
+
 export async function withdrawState(db: DB, userId: string): Promise<WithdrawState> {
-	const [openOrder, last, farmCount] = await Promise.all([
-		first<{ id: string; amount: number; net: number; status: string; source: string; created_at: number }>(
+	const now = Date.now();
+	const bounds = manilaDayBounds(now);
+	const [openOrders, last, farmCount, account, dailyCount] = await Promise.all([
+		all<{ id: string; amount: number; net: number; status: string; source: string; created_at: number }>(
 			db,
 			`SELECT id, amount, net, status, source, created_at FROM withdrawals
 			 WHERE user_id = ? AND status IN ('REQUESTED', 'PROCESSING')
-			 ORDER BY created_at DESC LIMIT 1`,
+			 ORDER BY created_at DESC LIMIT 6`,
 			userId
 		),
 		first<{ created_at: number }>(
@@ -359,34 +377,45 @@ export async function withdrawState(db: DB, userId: string): Promise<WithdrawSta
 			'SELECT created_at FROM withdrawals WHERE user_id = ? ORDER BY created_at DESC LIMIT 1',
 			userId
 		),
-		first<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM farms WHERE user_id = ?', userId)
+		first<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM farms WHERE user_id = ?', userId),
+		first<{ earned: number }>(db, 'SELECT earned FROM accounts WHERE user_id = ?', userId),
+		first<{ n: number }>(
+			db,
+			`SELECT COUNT(*) AS n FROM withdrawals
+			 WHERE user_id = ? AND created_at >= ? AND created_at < ?`,
+			userId,
+			bounds.start,
+			bounds.end
+		)
 	]);
 
 	const hasFarm = (farmCount?.n ?? 0) > 0;
-	const lastAt = last?.created_at ?? null;
-	const nextEligibleAt = lastAt ? lastAt + WITHDRAW.cooldownHours * 3_600_000 : null;
+	const enoughEarned = (account?.earned ?? 0) >= WITHDRAW.min;
+	const count = dailyCount?.n ?? 0;
+	const windowOpen = isCashoutWindowOpen(now);
 
 	let reason: string | null = null;
 	if (!hasFarm) reason = 'Plant at least one farm before cashing out.';
-	else if (openOrder) reason = 'You already have a payout open.';
-	else if (nextEligibleAt && Date.now() < nextEligibleAt) {
-		reason = `Next payout opens in ${Math.ceil((nextEligibleAt - Date.now()) / 3_600_000)}h.`;
+	else if (!enoughEarned) reason = `You need at least ₱${WITHDRAW.min} earned to cash out.`;
+	else if (!windowOpen) reason = cashoutClosedMessage(now);
+	else if (count >= WITHDRAW.dailyLimit) {
+		reason = `You have reached the ${WITHDRAW.dailyLimit} withdrawals limit for today. You can cash out again tomorrow at 11am, ph time.`;
 	}
 
 	return {
-		open: openOrder
-			? {
-					id: openOrder.id,
-					amount: openOrder.amount,
-					net: openOrder.net,
-					status: openOrder.status,
-					source: openOrder.source === 'credit' ? 'credit' : 'earned',
-					createdAt: openOrder.created_at
-				}
-			: null,
-		lastAt,
-		nextEligibleAt,
+		open: openOrders.map((row) => ({
+			id: row.id,
+			amount: row.amount,
+			net: row.net,
+			status: row.status,
+			source: row.source === 'credit' ? 'credit' : 'earned',
+			createdAt: row.created_at
+		})),
+		lastAt: last?.created_at ?? null,
 		hasFarm,
+		dailyCount: count,
+		dailyLimit: WITHDRAW.dailyLimit,
+		windowOpen,
 		canRequest: reason === null,
 		reason
 	};
@@ -424,6 +453,7 @@ export async function requestWithdrawal(
 	const net = netOf(amount);
 	const id = newId('wdr');
 	const now = Date.now();
+	const bounds = manilaDayBounds(now);
 
 	// Hold, not debit. The amount leaves its bucket immediately so it cannot be
 	// requested twice, and sits in `held` until an admin sends or rejects it.
@@ -445,19 +475,15 @@ export async function requestWithdrawal(
 	}
 
 	try {
-		// One open payout and the 48h cooldown are re-asserted in the INSERT so
-		// concurrent requests cannot all pass the earlier read.
+		// Up to WITHDRAW.dailyLimit requests per Asia/Manila day, re-asserted in
+		// the INSERT so concurrent requests cannot exceed the cap.
 		const created = await guardedUpdate(
 			db,
 			`INSERT INTO withdrawals (id, user_id, amount, fee, net, status, destination, source, created_at, updated_at)
 			 SELECT ?, ?, ?, ?, ?, 'REQUESTED', ?, ?, ?, ?
-			 WHERE NOT EXISTS (
-				SELECT 1 FROM withdrawals WHERE user_id = ? AND status IN ('REQUESTED', 'PROCESSING')
-			 )
-			 AND NOT EXISTS (
-				SELECT 1 FROM withdrawals WHERE user_id = ? AND created_at > ?
-			 )
-			 AND EXISTS (SELECT 1 FROM farms WHERE user_id = ?)`,
+			 WHERE EXISTS (SELECT 1 FROM farms WHERE user_id = ?)
+			 AND (SELECT COUNT(*) FROM withdrawals
+			      WHERE user_id = ? AND created_at >= ? AND created_at < ?) < ?`,
 			id,
 			userId,
 			amount,
@@ -469,8 +495,9 @@ export async function requestWithdrawal(
 			now,
 			userId,
 			userId,
-			now - WITHDRAW.cooldownHours * 3_600_000,
-			userId
+			bounds.start,
+			bounds.end,
+			WITHDRAW.dailyLimit
 		);
 		if (!created) {
 			await restoreHold(db, userId, source, amount);

@@ -73,6 +73,24 @@ export function addDays(day: string, n: number): string {
 	return dayKey(d);
 }
 
+const PH_OFFSET_MS = 8 * 3_600_000;
+
+/** Hour of day (0–23) in Asia/Manila. */
+export function manilaHour(now: number = Date.now()): number {
+	return new Date(now + PH_OFFSET_MS).getUTCHours();
+}
+
+/** UTC millisecond bounds [start, end) of the current Asia/Manila calendar day. */
+export function manilaDayBounds(now: number = Date.now()): { start: number; end: number } {
+	const dayMs = 86_400_000;
+	const shifted = now + PH_OFFSET_MS;
+	const startShifted = Math.floor(shifted / dayMs) * dayMs;
+	return {
+		start: startShifted - PH_OFFSET_MS,
+		end: startShifted + dayMs - PH_OFFSET_MS
+	};
+}
+
 export function hoursSince(ms: number): number {
 	return (Date.now() - ms) / 3_600_000;
 }

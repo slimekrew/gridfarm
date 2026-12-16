@@ -23,7 +23,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		ledger,
 		withdraw: WITHDRAW,
 		gcash: locals.user!.gcash,
-		payoutLocked: Boolean(state.open),
+		payoutLocked: state.open.length > 0,
 		payoutName: locals.user!.payoutName
 	};
 };

@@ -261,12 +261,12 @@
 			<Icon name="check-circle" size={16} />
 			{money(earned)} ready to cash out
 		</a>
-	{:else if data.withdrawal.open}
+	{:else if data.withdrawal.open.length > 0}
 		<p
 			class="enter-fade flex items-center gap-2 rounded-xl border border-honey-300 bg-honey-100 px-4 py-3 text-sm font-semibold text-honey-600"
 		>
 			<Icon name="clock" size={16} />
-			Payout of {money(data.withdrawal.open.amount)} in review · from {data.withdrawal.open.source}
+			Payout of {money(data.withdrawal.open[0].amount)} in review · from {data.withdrawal.open[0].source}{#if data.withdrawal.open.length > 1} · +{data.withdrawal.open.length - 1} more{/if}
 		</p>
 	{/if}
 </div>

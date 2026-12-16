@@ -73,8 +73,10 @@ export const WITHDRAW = {
 	max: 50000,
 	feeRate: 0.04,
 	feeFlat: 3,
-	/** One order open per account, and a hard 48h cooldown measured from creation. */
-	cooldownHours: 48,
+	/** Payout window and daily cap, in Asia/Manila (UTC+8). */
+	windowStartHour: 11,
+	windowEndHour: 23,
+	dailyLimit: 3,
 	manualReviewAbove: 20000,
 	/** An account must have bought at least one farm before it can cash out. */
 	requiresFarm: true

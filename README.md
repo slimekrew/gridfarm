@@ -1,7 +1,7 @@
 # GridFarm
 
 A four-tier "farm" app: fixed daily output per tier, T+1 settlement, and a payout
-queue that allows one order in flight per account every 48 hours.
+queue that allows up to 3 withdrawals per Asia/Manila day between 11am and 11pm PH time.
 
 This is a **demonstration build**. It is not a licensed financial product, and the
 top-up screen is simulated — there is no payment provider wired in.
@@ -25,7 +25,7 @@ migrate to `cf` 1.0 later, `cf migrate` will convert `wrangler.jsonc`.
 
 | Tier | Price | Per day | Rate | Term | Total | Slots |
 |---|---|---|---|---|---|---|
-| Sprout | ₱200 | ₱50 | 25% | 30 days | ₱1,500 | 3 |
+| Sprout | ₱200 | ₱75 | 37.5% | 30 days | ₱2,250 | 3 |
 | Grower | ₱800 | ₱225 | 28.1% | 60 days | ₱13,500 | 5 |
 | Operator | ₱3,000 | ₱930 | 31% | 60 days | ₱55,800 | 5 |
 | Elite | ₱12,000 | ₱4,200 | 35% | 60 days | ₱252,000 | 3 |
@@ -37,13 +37,13 @@ money path.
 
 - **Settlement lag.** Earnings accrue into `pending` and move to `available` on
   the next daily tick. This is why every tier's first cashable day is day two.
-- **One order in flight.** `requestWithdrawal` holds the amount out of `available`
-  into `held`. A second request is refused while one is `REQUESTED`/`PROCESSING`.
-- **48-hour cooldown** measured from the previous order's `created_at`, not from
-  settlement.
+- **Withdrawal cap and window.** `requestWithdrawal` holds the amount out of
+  `earned` into `held`. At most 3 withdrawals per Asia/Manila calendar day, and
+  only between 11:00 and 23:00 Asia/Manila. Multiple open requests are allowed
+  up to that daily cap. Outside the window the UI explains when cash-out reopens.
 - **Fee** is 4% + ₱3, floored to whole pesos.
-- **Payout destination locks** after the first request. A stolen session cannot
-  redirect an existing payout number.
+- **Payout destination locks** while any withdrawal is `REQUESTED` or
+  `PROCESSING`; once it settles or is cancelled the GCash details can be edited again.
 - **Guarded updates.** Every balance mutation is an `UPDATE ... WHERE <precondition>`
   followed by a `meta.changes === 1` check, so a lost race is a refusal rather
   than a negative balance.

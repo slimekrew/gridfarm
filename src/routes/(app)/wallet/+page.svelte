@@ -152,7 +152,9 @@
 
 			<p class="mt-2.5 text-sm text-ink-500">
 				Min <span class="num font-medium text-ink-700">{money(data.withdraw.min)}</span> · max
-				<span class="num font-medium text-ink-700">{money(data.withdraw.max)}</span> · one payout at a time
+				<span class="num font-medium text-ink-700">{money(data.withdraw.max)}</span> ·
+				<span class="font-medium text-ink-700">{data.withdraw.dailyLimit} withdrawals per day</span> ·
+				<span class="font-medium text-ink-700">11am–11pm PH time</span>
 			</p>
 
 			{#if !data.state.hasFarm}
@@ -173,41 +175,45 @@
 						</a>
 					</div>
 				</div>
-			{:else if data.state.open}
-				<div class="recessed mt-3 p-4">
-					<p class="flex flex-wrap items-center gap-2 text-sm font-semibold text-honey-600">
-						<Icon name="clock" size={14} />
-						<span class="num">{money(data.state.open.amount)}</span> ·
-						{data.state.open.status.toLowerCase()}
-					</p>
-					<p class="mt-1 text-xs text-ink-500">
-						Requested <span class="num">{shortDateTime(data.state.open.createdAt)}</span>.
-						{#if data.state.nextEligibleAt}
-							Next opens <span class="num">{shortDateTime(data.state.nextEligibleAt)}</span>.
-						{/if}
-					</p>
-					{#if data.state.open.status === 'REQUESTED'}
-						<form method="POST" action="?/cancel" class="mt-3">
-							<input type="hidden" name="id" value={data.state.open.id} />
-							<button
-								class="pressable inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-card px-3.5 py-1.5 text-xs font-semibold text-ink-600 hover:border-coral-300 hover:text-coral-600"
-								type="submit"
-							>
-								<Icon name="x" size={13} />
-								Cancel request
-							</button>
-						</form>
-					{/if}
-				</div>
-			{:else if !data.state.canRequest}
-				<p class="recessed mt-3 px-4 py-3 text-sm text-ink-500">{data.state.reason}</p>
-			{:else if earned < data.withdraw.min}
-				<p class="recessed mt-3 px-4 py-3 text-sm text-ink-500">
-					<span class="num font-semibold text-ink-800">{money(data.withdraw.min - earned)}</span> more earned
-					to reach the minimum.
-				</p>
 			{:else}
-				<form method="POST" action="?/withdraw" class="mt-4 space-y-4">
+				{#if data.state.open.length > 0}
+					<div class="mt-3 space-y-2">
+						{#each data.state.open as order}
+							<div class="recessed p-4">
+								<p class="flex flex-wrap items-center gap-2 text-sm font-semibold text-honey-600">
+									<Icon name="clock" size={14} />
+									<span class="num">{money(order.amount)}</span> ·
+									{order.status.toLowerCase()}
+								</p>
+								<p class="mt-1 text-xs text-ink-500">
+									Requested <span class="num">{shortDateTime(order.createdAt)}</span>.
+								</p>
+								{#if order.status === 'REQUESTED'}
+									<form method="POST" action="?/cancel" class="mt-3">
+										<input type="hidden" name="id" value={order.id} />
+										<button
+											class="pressable inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-card px-3.5 py-1.5 text-xs font-semibold text-ink-600 hover:border-coral-300 hover:text-coral-600"
+											type="submit"
+										>
+											<Icon name="x" size={13} />
+											Cancel request
+										</button>
+									</form>
+								{/if}
+							</div>
+						{/each}
+					</div>
+				{/if}
+
+				{#if earned < data.withdraw.min}
+					<p class="recessed mt-3 px-4 py-3 text-sm text-ink-500">
+						<span class="num font-semibold text-ink-800">{money(data.withdraw.min - earned)}</span> more earned
+						to reach the minimum.
+					</p>
+				{:else if !data.state.canRequest}
+					<p class="recessed mt-3 px-4 py-3 text-sm text-ink-500" role="note">{data.state.reason}</p>
+				{:else}
+					<form method="POST" action="?/withdraw" class="mt-4 space-y-4">
 					<label class="block">
 						<span class="mb-1.5 block text-sm font-medium text-ink-700">Amount</span>
 						<div class="flex items-center gap-2 rounded-xl border border-line-strong bg-tray px-3.5 transition focus-within:border-forest-500 focus-within:ring-4 focus-within:ring-forest-500/15">
@@ -276,6 +282,7 @@
 						GCash only — paid within one window. Earned stays farm money.
 					</p>
 				</form>
+				{/if}
 			{/if}
 		</section>
 
@@ -302,12 +309,12 @@
 					<span class="num font-semibold text-ink-800">{(data.withdraw.feeRate * 100).toFixed(0)}% + {money(data.withdraw.feeFlat)}</span>
 				</li>
 				<li class="flex items-start justify-between gap-3">
-					<span class="text-ink-500">Cooldown</span>
-					<span class="num font-semibold text-ink-800">{data.withdraw.cooldownHours}h between orders</span>
+					<span class="text-ink-500">Daily limit</span>
+					<span class="font-semibold text-ink-800">{data.withdraw.dailyLimit} withdrawals per day</span>
 				</li>
 				<li class="flex items-start justify-between gap-3">
-					<span class="text-ink-500">Open order</span>
-					<span class="font-semibold text-ink-800">One at a time</span>
+					<span class="text-ink-500">Hours</span>
+					<span class="font-semibold text-ink-800">11am–11pm PH time</span>
 				</li>
 				<li class="flex items-start justify-between gap-3">
 					<span class="text-ink-500">Requires</span>
