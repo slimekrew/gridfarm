@@ -1,4 +1,5 @@
 import type { Handle } from '@sveltejs/kit/hooks';
+import { redirect } from '@sveltejs/kit';
 import { resolveSession, destroySession, SESSION_COOKIE } from '#lib/server/auth';
 import { bindingsAvailable, db as getDb } from '#lib/server/bindings';
 
@@ -19,6 +20,16 @@ export const handle: Handle = async ({ event, resolve }) => {
 		if (sessionId) {
 			await destroySession(db, sessionId);
 			event.cookies.delete(SESSION_COOKIE, { path: '/' });
+		}
+	}
+
+	const path = event.url.pathname;
+	const publicPath = path === '/login' || path === '/logout';
+	if (!publicPath) {
+		if (!event.locals.user) redirect(303, '/login');
+		if (!event.locals.user.isAdmin) {
+			event.locals.user = null;
+			redirect(303, '/login');
 		}
 	}
 

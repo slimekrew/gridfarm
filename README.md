@@ -112,7 +112,7 @@ https://gridfarm-admin.kenstaana503.workers.dev.
 | Path | Purpose |
 |---|---|
 | `/` | Landing page with the ladder |
-| `/register`, `/login` | Email + PH mobile + password |
+| `/register`, `/login` | Email + password (Turnstile protected) |
 | `/dashboard` | Balances, daily output, active farms, next window |
 | `/farm` | 16-slot farm grid with a buy dialog |
 | `/wallet` | Top up, request a payout, history, ledger |
@@ -122,8 +122,12 @@ https://gridfarm-admin.kenstaana503.workers.dev.
 The admin payout desk is not hosted on the app domain or app Worker. It lives on
 its own Worker (`admin/`, name `gridfarm-admin`), reachable only through its
 `workers.dev` URL, and binds the same D1 database. Admin sessions are host-scoped
-cookies on that host; non-admin logins are rejected there. The main site has no
-admin links or `/admin` route.
+cookies on that host; non-admin logins are rejected there. The admin has the
+payout queue (`/`), all withdrawal requests oldest-first (`/withdrawals`),
+users with balances (`/users`), and dashboard popup settings (`/popup`); every
+list is paged 10 per page. The dashboard popup is shown once per site load and
+uses fixed crop artwork that cannot be changed from the admin. Apply
+`migrations/0005_popup.sql`. The main site has no admin links or `/admin` route.
 
 ## Security
 

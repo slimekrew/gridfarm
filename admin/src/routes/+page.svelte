@@ -3,7 +3,8 @@
 	import { money, shortDateTime } from '#lib/format';
 	import { toast } from '#lib/toast.svelte';
 	import Icon from '#lib/components/Icon.svelte';
-	import Brand from '#lib/components/Brand.svelte';
+	import AdminHeader from '../lib/AdminHeader.svelte';
+	import Pagination from '../lib/Pagination.svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -15,7 +16,7 @@
 		else if (form?.tick) {
 			toast(
 				'success',
-				`Sweep for ${form.tick.day}: credited ${money(form.tick.credited)} across ${form.tick.farms} farms, ${form.tick.expired} finished.`
+				`Settlement for ${form.tick.day}: credited ${money(form.tick.credited)} across ${form.tick.farms} farms, ${form.tick.expired} finished.`
 			);
 		}
 	});
@@ -25,37 +26,7 @@
 	<title>Payout desk — EarnValley Admin</title>
 </svelte:head>
 
-<header class="sticky top-0 z-30 border-b border-line/80 bg-canvas/85 backdrop-blur-xl">
-	<div class="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-2.5">
-		<div class="flex items-center gap-3">
-			<Brand href="/" size="sm" />
-			<span class="hidden rounded-full border border-honey-300 bg-honey-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-honey-600 sm:inline">
-				Admin
-			</span>
-		</div>
-		<div class="flex items-center gap-1.5">
-			{#if data.email}
-				<span class="hidden text-xs font-medium text-ink-400 md:inline">{data.email}</span>
-			{/if}
-			<a
-				href={data.appUrl + '/dashboard'}
-				class="pressable inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-card px-3.5 py-2 text-xs font-semibold text-ink-700 hover:border-forest-400"
-			>
-				<Icon name="grid" size={14} class="text-ink-400" />
-				Back to app
-			</a>
-			<form method="POST" action="/logout">
-				<button
-					class="pressable inline-flex items-center gap-1.5 rounded-full p-2 text-ink-400 hover:bg-card hover:text-ink-900"
-					type="submit"
-					aria-label="Log out"
-				>
-					<Icon name="logout" size={16} />
-				</button>
-			</form>
-		</div>
-	</div>
-</header>
+<AdminHeader email={data.email} appUrl={data.appUrl} />
 
 <main class="mx-auto max-w-5xl space-y-5 px-4 py-6">
 	<div class="flex flex-wrap items-center justify-between gap-3">
@@ -111,10 +82,12 @@
 					<span class="grid h-7 w-7 place-items-center rounded-lg bg-tray text-forest-600">
 						<Icon name="hourglass" size={14} />
 					</span>
-					Daily tick
+					Run settlement
 				</p>
-				<p class="mt-1 text-xs text-ink-500">
-					Credits every farm whose 24-hour window has opened. Safe to replay — each farm is claimed before it pays.
+				<p class="mt-1 max-w-xl text-xs text-ink-500">
+					Runs the daily farm payout sweep: credits every farm whose 24-hour payout window has opened
+					and marks finished farms expired. Safe to run again — each farm is claimed before it pays,
+					so no farm can be credited twice.
 				</p>
 			</div>
 			<button
@@ -135,13 +108,13 @@
 				</span>
 				Queue
 			</h2>
-			<span class="num rounded-full bg-tray px-2.5 py-0.5 text-xs font-semibold text-ink-500">{data.queue.length}</span>
+			<span class="num rounded-full bg-tray px-2.5 py-0.5 text-xs font-semibold text-ink-500">{data.queue.total}</span>
 		</div>
-		{#if data.queue.length === 0}
+		{#if data.queue.rows.length === 0}
 			<p class="px-5 py-8 text-center text-sm text-ink-400">Queue is empty.</p>
 		{:else}
 			<ul class="divide-y divide-line">
-				{#each data.queue as row}
+				{#each data.queue.rows as row}
 					<li class="px-5 py-4">
 						<div class="flex flex-wrap items-start justify-between gap-3">
 							<div>
@@ -226,5 +199,6 @@
 				{/each}
 			</ul>
 		{/if}
+		<Pagination page={data.queue.page} pages={data.queue.pages} total={data.queue.total} basePath="/" />
 	</div>
 </main>

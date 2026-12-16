@@ -2,15 +2,17 @@ import type { PageServerLoad } from './$types';
 import { activeSlotCounts, listFarms, withdrawState } from '#lib/server/engine';
 import { TIERS, TOTAL_SLOTS, WITHDRAW, TIER_BY_ID, REFERRAL } from '#lib/config';
 import { db as getDb } from '#lib/server/bindings';
+import { getPopup } from '#lib/server/popup';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	const db = getDb();
 	const userId = locals.user!.id;
 
-	const [farms, withdrawal, slots] = await Promise.all([
+	const [farms, withdrawal, slots, popup] = await Promise.all([
 		listFarms(db, userId),
 		withdrawState(db, userId),
-		activeSlotCounts(db, userId)
+		activeSlotCounts(db, userId),
+		getPopup(db)
 	]);
 
 	const dailyTotal = farms.reduce((sum, f) => sum + f.daily, 0);
@@ -27,6 +29,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 
 	return {
 		farms,
+		popup,
 		withdrawal,
 		dailyTotal,
 		nextPayoutAt,

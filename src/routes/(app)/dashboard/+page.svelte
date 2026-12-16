@@ -4,6 +4,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import Countdown from '#lib/components/Countdown.svelte';
 	import PlotStages from '#lib/components/PlotStages.svelte';
+	import PopupDialog from '#lib/components/PopupDialog.svelte';
 	import { toast } from '#lib/toast.svelte';
 
 	let { data }: { data: PageData } = $props();
@@ -40,6 +41,8 @@
 <svelte:head>
 	<title>Home — EarnValley</title>
 </svelte:head>
+
+<PopupDialog popup={data.popup} />
 
 <h1 class="sr-only">Dashboard</h1>
 
