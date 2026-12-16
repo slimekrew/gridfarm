@@ -85,7 +85,7 @@
 					Payout details
 				</h2>
 				<p class="mt-1.5 text-sm text-ink-500">
-					GCash number and account name used for cash-outs. Locked after your first payout request.
+					<strong class="font-semibold text-ink-700">GCash only</strong> — bank accounts and other e-wallets are not supported. Your GCash number and account name are used for cash-outs and lock after your first payout request.
 				</p>
 			</div>
 			{#if data.gcashLocked}
@@ -273,7 +273,7 @@
 						Cash out
 					</button>
 					<p class="text-center text-xs text-ink-400">
-						Paid to GCash within one window. Earned stays farm money.
+						GCash only — paid within one window. Earned stays farm money.
 					</p>
 				</form>
 			{/if}
@@ -315,7 +315,7 @@
 				</li>
 			</ul>
 			<div class="mt-4 rounded-xl border border-line bg-tray p-3.5 text-xs leading-relaxed text-ink-500">
-				Payouts go to GCash after manual approval, usually inside one window.
+				Payouts are sent to GCash only, after manual approval, usually inside one window. Bank accounts and other e-wallets cannot receive payouts.
 			</div>
 		</section>
 	</div>
