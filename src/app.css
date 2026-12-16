@@ -290,9 +290,11 @@
 		letter-spacing: -0.03em;
 	}
 
-	/* Route entrance. Set `--d` on the element to stagger it. */
+	/* Route entrance. Set `--d` on the element to stagger it.
+	   `backwards` (not `both`): once done the animation stops holding a
+	   transform, which would otherwise trap `position: fixed` descendants. */
 	.enter {
-		animation: rise 0.46s var(--ease-out-quint) both;
+		animation: rise 0.46s var(--ease-out-quint) backwards;
 		animation-delay: var(--d, 0ms);
 	}
 	.enter-pop {
@@ -310,7 +312,7 @@
 
 	/* Staggered list: direct children rise a beat apart. */
 	.stagger > * {
-		animation: rise 0.42s var(--ease-out-quint) both;
+		animation: rise 0.42s var(--ease-out-quint) backwards;
 	}
 	.stagger > *:nth-child(1) {
 		animation-delay: 30ms;

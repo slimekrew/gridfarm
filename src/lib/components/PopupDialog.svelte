@@ -34,12 +34,24 @@
 	function onKeydown(event: KeyboardEvent) {
 		if (open && event.key === 'Escape') close();
 	}
+
+	/** Mount the overlay on <body>: ancestor transforms from page entrance animations
+	    otherwise become the containing block and clip `fixed inset-0` to the page. */
+	function portal(node: HTMLElement) {
+		document.body.appendChild(node);
+		return {
+			destroy() {
+				node.remove();
+			}
+		};
+	}
 </script>
 
 <svelte:window onkeydown={onKeydown} />
 
 {#if open}
 	<div
+		use:portal
 		class="fixed inset-0 z-[70] flex items-center justify-center bg-forest-950/60 p-4 backdrop-blur-sm"
 		role="presentation"
 	>
