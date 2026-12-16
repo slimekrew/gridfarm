@@ -89,22 +89,26 @@ function makeCode(): string {
 
 export async function register(
 	db: DB,
-	input: { email: string; phone: string; password: string; deviceId: string | null; refCode?: string | null }
+	input: { email: string; phone?: string | null; password: string; deviceId: string | null; refCode?: string | null }
 ): Promise<AuthResult> {
 	const email = input.email.trim().toLowerCase();
-	const phone = normalisePhone(input.phone);
+	const rawPhone = (input.phone ?? '').trim();
+	const phone = rawPhone ? normalisePhone(rawPhone) : '';
 
 	if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: 'That email is not valid.' };
-	if (!phone) return { ok: false, error: 'Use a PH mobile number, e.g. 09171234567.' };
+	if (rawPhone && !phone) return { ok: false, error: 'Use a PH mobile number, e.g. 09171234567.' };
 	if (input.password.length < 8) return { ok: false, error: 'Password needs at least 8 characters.' };
 
-	const existing = await first<{ id: string }>(
-		db,
-		'SELECT id FROM users WHERE email = ? OR phone = ? LIMIT 1',
-		email,
-		phone
-	);
-	if (existing) return { ok: false, error: 'That email or number is already registered.' };
+	const existing = phone
+		? await first<{ id: string }>(
+				db,
+				'SELECT id FROM users WHERE email = ? OR phone = ? LIMIT 1',
+				email,
+				phone
+			)
+		: await first<{ id: string }>(db, 'SELECT id FROM users WHERE email = ? LIMIT 1', email);
+	const genericError = 'Could not create the account with those details. Try again.';
+	if (existing) return { ok: false, error: genericError };
 
 	// An unknown code is ignored rather than blocking signup — the invite link is a
 	// convenience, not a gate.
@@ -117,6 +121,8 @@ export async function register(
 
 	const { hash, salt } = await hashPassword(input.password);
 	const userId = newId('usr');
+	// Phone is optional at signup; the column stays NOT NULL UNIQUE with a synthetic placeholder.
+	const storedPhone = phone || `unset:${userId}`;
 	const now = Date.now();
 	const today = dayKey();
 
@@ -128,7 +134,7 @@ export async function register(
 					`INSERT INTO users (id, email, phone, password_hash, salt, device_id, is_admin, created_at, active_days, last_active_day, referral_code, referred_by)
 					 VALUES (?, ?, ?, ?, ?, ?, 0, ?, 1, ?, ?, ?)`
 				)
-				.bind(userId, email, phone, hash, salt, input.deviceId, now, today, code, inviter),
+				.bind(userId, email, storedPhone, hash, salt, input.deviceId, now, today, code, inviter),
 			// The welcome bonus is cash, not credit: it lands in `earned` and is
 			// withdrawable the moment the account can request a payout.
 			db
@@ -152,16 +158,16 @@ export async function register(
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
 			if (message.includes('users.email') || message.includes('users.phone')) {
-				return { ok: false, error: 'That email or number is already registered.' };
+				return { ok: false, error: genericError };
 			}
 			// A referral code collision is the only expected retryable failure.
 			if (!message.includes('referral_code')) {
-				return { ok: false, error: 'Could not create the account. Try again.' };
+				return { ok: false, error: genericError };
 			}
 		}
 	}
 
-	return { ok: false, error: 'Could not create the account. Try again.' };
+	return { ok: false, error: genericError };
 }
 
 export async function login(db: DB, email: string, password: string): Promise<AuthResult> {

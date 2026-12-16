@@ -31,6 +31,7 @@
 		"wrangler": "^4.173.1"
 	},
 	"dependencies": {
+		"@arcis/node": "^1.7.1",
 		"bits-ui": "^2.24.1"
 	}
 }

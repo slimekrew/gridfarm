@@ -23,3 +23,18 @@ export function cronSecret(): string {
 export function appUrl(): string {
 	return env.PUBLIC_APP_URL ?? 'https://earnvalley.xyz';
 }
+
+export function turnstileSiteKey(): string {
+	return env.PUBLIC_TURNSTILE_SITE_KEY ?? '';
+}
+
+export function turnstileSecret(): string {
+	return env.TURNSTILE_SECRET ?? '';
+}
+
+export function turnstileHostnames(): string[] {
+	return (env.TURNSTILE_HOSTNAMES ?? 'earnvalley.xyz,www.earnvalley.xyz,gridfarm.kenstaana503.workers.dev')
+		.split(',')
+		.map((h) => h.trim().toLowerCase())
+		.filter(Boolean);
+}

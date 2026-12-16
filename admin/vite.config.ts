@@ -7,6 +7,7 @@ import { defineConfig } from 'vite';
 const sharedLib = fileURLToPath(new URL('../src/lib', import.meta.url));
 
 export default defineConfig({
+	build: { sourcemap: false },
 	server: {
 		fs: {
 			allow: [fileURLToPath(new URL('..', import.meta.url))]

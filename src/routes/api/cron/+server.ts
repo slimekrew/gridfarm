@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { runDailyTick } from '#lib/server/engine';
-import { bindingsAvailable, cronSecret, db as getDb } from '#lib/server/bindings';
+import { cronSecret, db as getDb } from '#lib/server/bindings';
 
 /**
  * Daily tick over HTTP.
@@ -37,5 +37,8 @@ export const POST: RequestHandler = async ({ request, url }) => {
 };
 
 export const GET: RequestHandler = async () => {
-	return json({ ok: true, ready: bindingsAvailable() });
+	return new Response(JSON.stringify({ error: 'method not allowed' }), {
+		status: 405,
+		headers: { 'Content-Type': 'application/json', Allow: 'POST' }
+	});
 };

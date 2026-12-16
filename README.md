@@ -125,6 +125,14 @@ its own Worker (`admin/`, name `gridfarm-admin`), reachable only through its
 cookies on that host; non-admin logins are rejected there. The main site has no
 admin links or `/admin` route.
 
+## Security
+
+- **Turnstile** (`src/lib/server/turnstile.ts`, `TurnstileWidget.svelte`) gates `/login` and `/register` with canonical server-side siteverify (action + hostname allowlist, fails closed). Production vars: `PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_HOSTNAMES`; secret: `TURNSTILE_SECRET`. No test-key bypass exists in code.
+- **Arcis** (`@arcis/node/sveltekit`) runs in `src/hooks.server.ts`: security headers/CSP (Turnstile allowed), per-isolate rate limiting, and bot detection. `/api/cron` and static assets bypass page-level checks.
+- **Distributed rate limits**: Cloudflare `ratelimits` bindings `RATE_LIMITER` (120/min/IP) and `AUTH_RATE_LIMITER` (15/min/IP on auth actions), plus D1 fixed-window counters in `rate_limits` for `/login` (10/10min per IP, 5/10min per email) and `/register` (5/10min per IP, 3/10min per email). Apply `migrations/0004_rate_limits.sql`.
+- **Cloudflare zone**: Under Attack Mode (`security_level: under_attack`) can be enabled on `earnvalley.xyz` via the dashboard or zone settings API.
+- **Source maps**: Vite `build.sourcemap: false` and `upload_source_maps: false` in both Worker configs.
+
 ## Known gaps
 
 - No payment provider. `deposit()` is a simulated top-up.

@@ -4,6 +4,7 @@
 	"compatibility_date": "2026-12-14",
 	"compatibility_flags": ["nodejs_compat"],
 	"workers_dev": true,
+	"upload_source_maps": false,
 	"observability": {
 		"enabled": true,
 		"traces": {

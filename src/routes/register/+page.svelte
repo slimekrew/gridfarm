@@ -1,16 +1,18 @@
 <script lang="ts">
 	import type { PageData, ActionData } from './$types';
+	import { enhance } from '$app/forms';
 	import { money } from '#lib/format';
 	import { SIGNUP_BONUS } from '#lib/config';
 	import { toast } from '#lib/toast.svelte';
 	import Brand from '#lib/components/Brand.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import TurnstileWidget from '#lib/components/TurnstileWidget.svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
 	// A rejected signup echoes the fields back so nobody retypes them.
 	const lastEmail = $derived(form && 'email' in form ? form.email : '');
-	const lastPhone = $derived(form && 'phone' in form ? form.phone : '');
+	let turnstile = $state<{ reset: () => void }>();
 
 	$effect(() => {
 		if (form?.error) toast('error', form.error);
@@ -36,7 +38,7 @@
 
 	<div class="enter panel mt-4 p-6 sm:p-7" style="--d:70ms">
 		<h1 class="text-3xl">Create your account</h1>
-		<p class="enter-fade mt-1 text-sm text-ink-500">One number, one account.</p>
+		<p class="enter-fade mt-1 text-sm text-ink-500">One email, one account.</p>
 
 		{#if data.ref}
 			<p class="enter-fade mt-3 flex items-center gap-1.5 text-xs text-ink-400">
@@ -45,7 +47,16 @@
 			</p>
 		{/if}
 
-		<form method="POST" class="mt-6 space-y-4">
+		<form
+			method="POST"
+			class="mt-6 space-y-4"
+			use:enhance={() => {
+				return async ({ result, update }) => {
+					await update();
+					if (result.type !== 'redirect') turnstile?.reset();
+				};
+			}}
+		>
 			<input type="hidden" name="ref" value={data.ref} />
 
 			<label class="block">
@@ -67,24 +78,6 @@
 
 			<label class="block">
 				<span class="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-ink-700">
-					<Icon name="phone" size={14} class="text-ink-400" />
-					Mobile number
-				</span>
-				<input
-					name="phone"
-					type="tel"
-					required
-					autocomplete="tel"
-					inputmode="numeric"
-					value={lastPhone}
-					class="w-full rounded-xl border border-line-strong bg-tray px-4 py-3 text-base tracking-wide transition focus:border-forest-500 focus:ring-4 focus:ring-forest-500/15"
-					placeholder="0917 123 4567…"
-				/>
-				<span class="mt-1.5 block text-xs text-ink-400">PH numbers only. Used for payouts.</span>
-			</label>
-
-			<label class="block">
-				<span class="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-ink-700">
 					<Icon name="lock" size={14} class="text-ink-400" />
 					Password
 				</span>
@@ -98,6 +91,8 @@
 					placeholder="At least 8 characters…"
 				/>
 			</label>
+
+			<TurnstileWidget bind:this={turnstile} sitekey={data.siteKey} action="signup" class="min-h-[65px]" />
 
 			<button
 				type="submit"

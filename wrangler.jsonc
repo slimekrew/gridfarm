@@ -6,6 +6,7 @@
 	// Keep the *.workers.dev hostname alive alongside the custom domain so the
 	// old URL keeps serving during and after a domain cutover.
 	"workers_dev": true,
+	"upload_source_maps": false,
 	"observability": {
 		"enabled": true,
 		"traces": {
@@ -36,6 +37,20 @@
 	],
 	"vars": {
 		"PUBLIC_APP_NAME": "EarnValley",
-		"PUBLIC_APP_URL": "https://earnvalley.xyz"
-	}
+		"PUBLIC_APP_URL": "https://earnvalley.xyz",
+		"PUBLIC_TURNSTILE_SITE_KEY": "0x4AAAAAAGyJtFXJOhmvMh7K",
+		"TURNSTILE_HOSTNAMES": "earnvalley.xyz,www.earnvalley.xyz,gridfarm.kenstaana503.workers.dev"
+	},
+	"ratelimits": [
+		{
+			"name": "RATE_LIMITER",
+			"namespace_id": "1001",
+			"simple": { "limit": 120, "period": 60 }
+		},
+		{
+			"name": "AUTH_RATE_LIMITER",
+			"namespace_id": "1002",
+			"simple": { "limit": 15, "period": 60 }
+		}
+	]
 }

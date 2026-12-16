@@ -7,6 +7,11 @@ declare global {
 			CRON_SECRET?: string;
 			PUBLIC_APP_NAME?: string;
 			PUBLIC_APP_URL?: string;
+			PUBLIC_TURNSTILE_SITE_KEY?: string;
+			TURNSTILE_SECRET?: string;
+			TURNSTILE_HOSTNAMES?: string;
+			RATE_LIMITER: RateLimit;
+			AUTH_RATE_LIMITER: RateLimit;
 		}
 	}
 

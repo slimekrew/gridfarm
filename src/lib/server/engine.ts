@@ -189,10 +189,6 @@ export async function purchase(db: DB, userId: string, tierId: string): Promise<
 	const tier = TIER_BY_ID[tierId as TierId];
 	if (!tier) return { ok: false, error: 'Unknown tier.' };
 
-	const counts = await activeSlotCounts(db, userId);
-	const used = counts[tier.id] ?? 0;
-	if (used >= tier.slots) return { ok: false, error: `All ${tier.slots} ${tier.name} slots are full.` };
-
 	const account = await first<{ available: number; earned: number }>(
 		db,
 		'SELECT available, earned FROM accounts WHERE user_id = ?',
@@ -205,11 +201,14 @@ export async function purchase(db: DB, userId: string, tierId: string): Promise<
 	const farmId = newId('frm');
 	const firstPayout = now + PAYOUT_INTERVAL_MS;
 
-	await run(
+	// Slot cap is enforced inside the INSERT itself: SQLite serialises writers,
+	// so two concurrent buys cannot both observe a free slot.
+	const inserted = await guardedUpdate(
 		db,
 		`INSERT INTO farms (id, user_id, tier, price, daily, days, started_day, expires_day,
 		                    days_credited, next_payout_at, status)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'ACTIVE')`,
+		 SELECT ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'ACTIVE'
+		 WHERE (SELECT COUNT(*) FROM farms WHERE user_id = ? AND status = 'ACTIVE' AND tier = ?) < ?`,
 		farmId,
 		userId,
 		tier.id,
@@ -218,8 +217,14 @@ export async function purchase(db: DB, userId: string, tierId: string): Promise<
 		tier.days,
 		today,
 		addDays(today, tier.days),
-		firstPayout
+		firstPayout,
+		userId,
+		tier.id,
+		tier.slots
 	);
+	if (!inserted) {
+		return { ok: false, error: `All ${tier.slots} ${tier.name} slots are full.` };
+	}
 
 	const referralPaid = await payReferral(db, userId, tier.id, tier.price, now);
 
@@ -392,10 +397,19 @@ export async function requestWithdrawal(
 	}
 
 	try {
-		await run(
+		// One open payout and the 48h cooldown are re-asserted in the INSERT so
+		// concurrent requests cannot all pass the earlier read.
+		const created = await guardedUpdate(
 			db,
 			`INSERT INTO withdrawals (id, user_id, amount, fee, net, status, destination, source, created_at, updated_at)
-			 VALUES (?, ?, ?, ?, ?, 'REQUESTED', ?, ?, ?, ?)`,
+			 SELECT ?, ?, ?, ?, ?, 'REQUESTED', ?, ?, ?, ?
+			 WHERE NOT EXISTS (
+				SELECT 1 FROM withdrawals WHERE user_id = ? AND status IN ('REQUESTED', 'PROCESSING')
+			 )
+			 AND NOT EXISTS (
+				SELECT 1 FROM withdrawals WHERE user_id = ? AND created_at > ?
+			 )
+			 AND EXISTS (SELECT 1 FROM farms WHERE user_id = ?)`,
 			id,
 			userId,
 			amount,
@@ -404,8 +418,17 @@ export async function requestWithdrawal(
 			destination,
 			source,
 			now,
-			now
+			now,
+			userId,
+			userId,
+			now - WITHDRAW.cooldownHours * 3_600_000,
+			userId
 		);
+		if (!created) {
+			await restoreHold(db, userId, source, amount);
+			const after = await withdrawState(db, userId);
+			return { ok: false, error: after.reason ?? 'Payout not available yet.' };
+		}
 		await recordLedger(
 			db,
 			userId,
@@ -415,7 +438,13 @@ export async function requestWithdrawal(
 			source === 'credit' ? 'Payout requested from credit' : 'Payout requested'
 		);
 	} catch {
-		// Release the hold so a failed insert cannot strand the funds.
+		// Release the hold and remove any half-created order so funds cannot strand.
+		await run(
+			db,
+			`UPDATE withdrawals SET status = 'CANCELLED', updated_at = ? WHERE id = ? AND status = 'REQUESTED'`,
+			Date.now(),
+			id
+		).catch(() => {});
 		await restoreHold(db, userId, source, amount);
 		return { ok: false, error: 'Could not create the payout. Try again.' };
 	}
