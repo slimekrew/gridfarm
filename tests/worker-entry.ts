@@ -35,7 +35,9 @@ async function dispatch(op: string, args: unknown[]): Promise<unknown> {
 				args[1] as number,
 				args[2] as string,
 				(args[3] as WithdrawSource | undefined) ?? 'earned',
-				args[4] as number | undefined
+				args[4] as number | undefined,
+				args[5] as 'GCASH' | 'MAYA' | 'GTB' | undefined,
+				args[6] as string | undefined
 			);
 		case 'cancelWithdrawal':
 			return engine.cancelWithdrawal(db, args[0] as string, args[1] as string);

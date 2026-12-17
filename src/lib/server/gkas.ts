@@ -12,6 +12,7 @@
 
 import { env } from 'cloudflare:workers';
 import { timingSafeEqual } from './crypto';
+import type { BankCode } from '#lib/banks';
 
 export interface GkasEnvelope<T> {
 	success: boolean;
@@ -151,6 +152,7 @@ export function createPayOut(input: {
 	amount: number;
 	bankNumber: string;
 	realname: string;
+	bankCode: BankCode;
 	notifyUrl: string;
 	idempotencyKey: string;
 }): Promise<GkasResult<{ orderNo: string; tradeNo?: string; status?: string }>> {
@@ -161,6 +163,7 @@ export function createPayOut(input: {
 			amount: input.amount,
 			bankNumber: input.bankNumber,
 			realname: input.realname,
+			bankCode: input.bankCode,
 			notifyUrl: input.notifyUrl
 		},
 		idempotencyKey: input.idempotencyKey
@@ -206,7 +209,11 @@ export async function verifyGkasSignature(rawBody: string, header: string | null
 export function gkasErrorMessage(code: string, fallback?: string): string {
 	switch (code) {
 		case 'INVALID_REALNAME':
-			return fallback ?? 'GCash account name is invalid. Use your real full name.';
+			return fallback ?? 'Account name is invalid. Use the real full name on the payout account.';
+		case 'INVALID_BANK_CODE':
+			return fallback ?? 'This payout destination is not supported by the gateway.';
+		case 'INVALID_BANK_NUMBER':
+			return fallback ?? 'The payout account number is invalid for the selected bank.';
 		case 'INSUFFICIENT_BALANCE':
 			return 'The payout wallet has insufficient balance for this payout. Try again later or send manually.';
 		case 'SAFETY_LOCK':
@@ -216,7 +223,7 @@ export function gkasErrorMessage(code: string, fallback?: string): string {
 		case 'INVALID_AMOUNT':
 			return fallback ?? 'Amount is outside the allowed range.';
 		case 'MISSING_BANK_NUMBER':
-			return 'Add a valid GCash number first.';
+			return 'Add a valid payout account number first.';
 		case 'ORDER_NOT_FOUND':
 			return 'Payment order was not found at the gateway.';
 		case 'RELAY_UNAVAILABLE':

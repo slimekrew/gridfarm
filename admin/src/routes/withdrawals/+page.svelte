@@ -75,6 +75,9 @@
 									<span class="rounded-full border border-line-strong bg-tray px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-ink-500">
 										{row.source}
 									</span>
+									<span class="rounded-full border border-line-strong bg-tray px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+										{row.bankCode}
+									</span>
 									{#if row.review}
 										<span class="inline-flex items-center gap-1 rounded-full bg-honey-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-honey-600">
 											<Icon name="alert" size={9} />

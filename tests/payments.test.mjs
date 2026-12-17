@@ -19,6 +19,7 @@ const GKAS_RELAY_SECRET = 'test-relay-secret';
 
 // --- in-process fake GKAS relay (the Worker calls this as GKAS_RELAY_URL) ---
 const relayOrders = new Map(); // orderNo -> 'success' | 'failed' | 'pending'
+const relayPayoutBodies = new Map(); // orderNo -> parsed POST /proxy/order body
 let relayCounter = 0;
 let relayDelayMs = 120;
 const relayServer = http.createServer((req, res) => {
@@ -37,6 +38,11 @@ const relayServer = http.createServer((req, res) => {
 		};
 		if (req.method === 'POST' && url.pathname === '/proxy/order') {
 			const orderNo = `PAYOUT_${++relayCounter}`;
+			try {
+				relayPayoutBodies.set(orderNo, JSON.parse(Buffer.concat(chunks).toString('utf8')));
+			} catch {
+				relayPayoutBodies.set(orderNo, null);
+			}
 			relayOrders.set(orderNo, 'success');
 			setTimeout(() => reply(200, { success: true, data: { orderNo, status: 'PROCESSING' } }), relayDelayMs);
 			return;
@@ -229,6 +235,7 @@ test.beforeEach(async () => {
 		'payment_orders',
 		'payment_events',
 		'accounts',
+		'payout_accounts',
 		'users',
 		'sessions',
 		'rate_limits'
@@ -236,6 +243,7 @@ test.beforeEach(async () => {
 		await sql(`DELETE FROM ${table}`);
 	}
 	relayOrders.clear();
+	relayPayoutBodies.clear();
 	relayDelayMs = 120;
 });
 
@@ -405,6 +413,66 @@ test('cancelled or rejected withdrawals release the daily withdrawal slot', asyn
 	assert.equal(rejected.ok, true);
 	const state = await call('withdrawState', 'usr_e', now);
 	assert.equal(state.dailyCount, 2, 'only live requests count toward the cap');
+});
+
+test('Maya and GoTyme payouts send the selected bankCode and snapshotted account details', async () => {
+	await seedUser('usr_f', 2000, 0);
+	await seedFarm('frm_f', 'usr_f');
+	const now = Date.parse('2026-12-17T04:00:00Z');
+
+	for (const [bank, number, name, expected] of [
+		['MAYA', '09175551234', 'Mika Santos', /^PAYOUT_/],
+		['GTB', '123456789012', 'Mika Santos', /^PAYOUT_/]
+	]) {
+		const req = await call('requestWithdrawal', 'usr_f', 200, number, 'earned', now, bank, name);
+		assert.equal(req.ok, true, `${bank} request should succeed`);
+		const sent = await call('sendWithdrawalViaGkas', req.data.id);
+		assert.equal(sent.ok, true);
+		assert.match(sent.providerOrderNo, expected);
+		const body = relayPayoutBodies.get(sent.providerOrderNo);
+		assert.equal(body.bankCode, bank);
+		assert.equal(body.bankNumber, number);
+		assert.equal(body.realname, name);
+		assert.equal(body.amount, 189);
+		const row = await first('SELECT bank_code, destination, payout_name FROM withdrawals WHERE id = ?', req.data.id);
+		assert.equal(row.bank_code, bank);
+		assert.equal(row.destination, number);
+		assert.equal(row.payout_name, name);
+	}
+});
+
+test('payout_accounts allows only one account per bank per user', async () => {
+	await seedUser('usr_g', 0);
+	const now = Date.now();
+	await sql(
+		`INSERT INTO payout_accounts (user_id, bank_code, account_number, account_name, created_at, updated_at)
+		 VALUES (?, 'GCASH', '09170000001', 'Juan Dela Cruz', ?, ?)`,
+		'usr_g',
+		now,
+		now
+	);
+	let duplicateFailed = false;
+	try {
+		await sql(
+			`INSERT INTO payout_accounts (user_id, bank_code, account_number, account_name, created_at, updated_at)
+			 VALUES (?, 'GCASH', '09170000002', 'Juan Dela Cruz', ?, ?)`,
+			'usr_g',
+			now,
+			now
+		);
+	} catch {
+		duplicateFailed = true;
+	}
+	assert.equal(duplicateFailed, true, 'second account for the same bank must be rejected');
+	await sql(
+		`INSERT INTO payout_accounts (user_id, bank_code, account_number, account_name, created_at, updated_at)
+		 VALUES (?, 'MAYA', '09170000003', 'Juan Dela Cruz', ?, ?)`,
+		'usr_g',
+		now,
+		now
+	);
+	const count = await first('SELECT COUNT(*) AS n FROM payout_accounts WHERE user_id = ?', 'usr_g');
+	assert.equal(count.n, 2);
 });
 
 test('invalid webhook signatures are rejected without writing payment_events', async () => {

@@ -37,6 +37,8 @@ export interface AdminQueueRow {
 	net: number;
 	status: string;
 	destination: string;
+	bankCode: string;
+	payoutName: string | null;
 	source: 'earned' | 'credit';
 	createdAt: number;
 	review: boolean;
@@ -87,12 +89,15 @@ export async function adminQueuePage(db: DB, page: number): Promise<PageResult<A
 		net: number;
 		status: string;
 		destination: string;
+		bank_code: string | null;
+		payout_name: string | null;
 		source: string;
 		created_at: number;
 	}>(
 		db,
 		`SELECT w.id, w.user_id, u.email, w.amount, w.fee, w.net, w.status,
-		        w.destination, w.source, w.created_at
+		        w.destination, w.bank_code, COALESCE(w.payout_name, u.payout_name) AS payout_name,
+		        w.source, w.created_at
 		 FROM withdrawals w JOIN users u ON u.id = w.user_id
 		 WHERE w.status IN ('REQUESTED', 'PROCESSING')
 		 ORDER BY w.amount DESC, w.created_at ASC, w.id ASC
@@ -111,6 +116,8 @@ export async function adminQueuePage(db: DB, page: number): Promise<PageResult<A
 			net: r.net,
 			status: r.status,
 			destination: r.destination,
+			bankCode: r.bank_code ?? 'GCASH',
+			payoutName: r.payout_name,
 			source: r.source === 'credit' ? 'credit' : 'earned',
 			createdAt: r.created_at,
 			review: r.amount > WITHDRAW.manualReviewAbove
@@ -141,6 +148,7 @@ export interface AdminWithdrawalRow {
 	net: number;
 	status: string;
 	destination: string;
+	bankCode: string;
 	payoutName: string | null;
 	providerOrderNo: string | null;
 	payoutError: string | null;
@@ -176,6 +184,7 @@ export async function adminWithdrawalsPage(
 		net: number;
 		status: string;
 		destination: string;
+		bank_code: string | null;
 		payout_name: string | null;
 		provider_order_no: string | null;
 		payout_error: string | null;
@@ -185,7 +194,8 @@ export async function adminWithdrawalsPage(
 	}>(
 		db,
 		`SELECT w.id, w.user_id, u.email, w.amount, w.fee, w.net, w.status,
-		        w.destination, u.payout_name, w.provider_order_no, w.payout_error,
+		        w.destination, w.bank_code, COALESCE(w.payout_name, u.payout_name) AS payout_name,
+		        w.provider_order_no, w.payout_error,
 		        w.source, w.created_at, w.updated_at
 		 FROM withdrawals w JOIN users u ON u.id = w.user_id
 		 ${where}
@@ -206,6 +216,7 @@ export async function adminWithdrawalsPage(
 			net: r.net,
 			status: r.status,
 			destination: r.destination,
+			bankCode: r.bank_code ?? 'GCASH',
 			payoutName: r.payout_name,
 			providerOrderNo: r.provider_order_no,
 			payoutError: r.payout_error,

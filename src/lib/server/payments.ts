@@ -8,6 +8,7 @@
 import type { DB } from './db';
 import { all, first, guardedUpdate, newId, recordLedger, run } from './db';
 import { TIER_BY_ID, type TierId } from '#lib/config';
+import { bankByCode } from '#lib/banks';
 import { grantFarmPaid } from './engine';
 import {
 	createPayIn,
@@ -537,10 +538,11 @@ export async function sendWithdrawalViaGkas(
 		destination: string;
 		provider_order_no: string | null;
 		payout_name: string | null;
+		bank_code: string | null;
 	}>(
 		db,
 		`SELECT w.id, w.user_id, w.amount, w.net, w.status, w.destination, w.provider_order_no,
-		        u.payout_name
+		        COALESCE(w.payout_name, u.payout_name) AS payout_name, w.bank_code
 		 FROM withdrawals w JOIN users u ON u.id = w.user_id
 		 WHERE w.id = ?`,
 		withdrawalId
@@ -552,11 +554,15 @@ export async function sendWithdrawalViaGkas(
 	if (row.provider_order_no) {
 		return { ok: false, error: 'This payout was already submitted to GKAS.' };
 	}
+	const bank = bankByCode(row.bank_code ?? 'GCASH');
+	if (!bank) {
+		return { ok: false, error: 'This payout has an unsupported destination bank.' };
+	}
 	if (!row.payout_name || !row.payout_name.trim()) {
-		return { ok: false, error: 'The user has no GCash account name on file.' };
+		return { ok: false, error: `The user has no ${bank.label} account name on file.` };
 	}
 	if (!row.destination) {
-		return { ok: false, error: 'The user has no GCash number on file.' };
+		return { ok: false, error: `The user has no ${bank.label} account number on file.` };
 	}
 	if (row.net < 100) {
 		return {
@@ -613,6 +619,7 @@ export async function sendWithdrawalViaGkas(
 		amount: row.net,
 		bankNumber: row.destination,
 		realname: row.payout_name.trim(),
+		bankCode: bank.code,
 		notifyUrl: gkasWebhookUrl(),
 		idempotencyKey: `wd-${row.id}`
 	});
@@ -662,9 +669,10 @@ export async function reconcilePayoutByProviderOrderNo(db: DB, providerOrderNo: 
 		status: string;
 		source: string;
 		provider_order_no: string | null;
+		bank_code: string | null;
 	}>(
 		db,
-		'SELECT id, user_id, amount, net, status, source, provider_order_no FROM withdrawals WHERE provider_order_no = ?',
+		'SELECT id, user_id, amount, net, status, source, provider_order_no, bank_code FROM withdrawals WHERE provider_order_no = ?',
 		providerOrderNo
 	);
 	if (!row) return;
@@ -697,7 +705,7 @@ export async function reconcilePayoutByProviderOrderNo(db: DB, providerOrderNo: 
 			'WITHDRAW_SENT',
 			-row.amount,
 			row.id,
-			`Payout sent via GCash (net ₱${row.net})`
+			`Payout sent via ${bankByCode(row.bank_code ?? 'GCASH')?.label ?? 'GCash'} (net ₱${row.net})`
 		);
 		return;
 	}

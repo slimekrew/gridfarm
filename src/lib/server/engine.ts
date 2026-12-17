@@ -31,6 +31,7 @@ import {
 	netOf,
 	type TierId
 } from '#lib/config';
+import type { BankCode } from '#lib/banks';
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -337,6 +338,7 @@ export interface OpenWithdrawal {
 	status: string;
 	source: WithdrawSource;
 	createdAt: number;
+	bankCode?: string;
 }
 
 export interface WithdrawState {
@@ -366,9 +368,9 @@ export function isCashoutWindowOpen(now: number = Date.now()): boolean {
 export async function withdrawState(db: DB, userId: string, now: number = Date.now()): Promise<WithdrawState> {
 	const bounds = manilaDayBounds(now);
 	const [openOrders, last, farmCount, account, dailyCount] = await Promise.all([
-		all<{ id: string; amount: number; net: number; status: string; source: string; created_at: number }>(
+		all<{ id: string; amount: number; net: number; status: string; source: string; created_at: number; bank_code: string }>(
 			db,
-			`SELECT id, amount, net, status, source, created_at FROM withdrawals
+			`SELECT id, amount, net, status, source, created_at, bank_code FROM withdrawals
 			 WHERE user_id = ? AND status IN ('REQUESTED', 'PROCESSING')
 			 ORDER BY created_at DESC LIMIT 6`,
 			userId
@@ -411,7 +413,8 @@ export async function withdrawState(db: DB, userId: string, now: number = Date.n
 			net: row.net,
 			status: row.status,
 			source: row.source === 'credit' ? 'credit' : 'earned',
-			createdAt: row.created_at
+			createdAt: row.created_at,
+			bankCode: row.bank_code
 		})),
 		lastAt: last?.created_at ?? null,
 		hasFarm,
@@ -443,7 +446,9 @@ export async function requestWithdrawal(
 	amount: number,
 	destination: string,
 	source: WithdrawSource = 'earned',
-	now: number = Date.now()
+	now: number = Date.now(),
+	bankCode: BankCode = 'GCASH',
+	accountName: string | null = null
 ): Promise<Result<{ id: string; net: number; fee: number }>> {
 	if (!Number.isInteger(amount)) return { ok: false, error: 'Whole pesos only.' };
 	if (amount < WITHDRAW.min) return { ok: false, error: `Minimum payout is ₱${WITHDRAW.min}.` };
@@ -482,8 +487,8 @@ export async function requestWithdrawal(
 		// and rejected requests release their daily slot.
 		const created = await guardedUpdate(
 			db,
-			`INSERT INTO withdrawals (id, user_id, amount, fee, net, status, destination, source, created_at, updated_at)
-			 SELECT ?, ?, ?, ?, ?, 'REQUESTED', ?, ?, ?, ?
+			`INSERT INTO withdrawals (id, user_id, amount, fee, net, status, destination, source, created_at, updated_at, bank_code, payout_name)
+			 SELECT ?, ?, ?, ?, ?, 'REQUESTED', ?, ?, ?, ?, ?, ?
 			 WHERE EXISTS (SELECT 1 FROM farms WHERE user_id = ?)
 			 AND (SELECT COUNT(*) FROM withdrawals
 			      WHERE user_id = ? AND created_at >= ? AND created_at < ?
@@ -497,6 +502,8 @@ export async function requestWithdrawal(
 			source,
 			now,
 			now,
+			bankCode,
+			accountName,
 			userId,
 			userId,
 			bounds.start,
@@ -737,12 +744,15 @@ export interface PayoutHistoryRow {
 	destination: string;
 	source: WithdrawSource;
 	createdAt: number;
+	bankCode: string;
+	payoutName: string | null;
 }
 
 export async function payoutHistory(db: DB, userId: string, limit = 20): Promise<PayoutHistoryRow[]> {
 	return all<PayoutHistoryRow>(
 		db,
-		`SELECT id, amount, net, status, destination, source, created_at AS createdAt
+		`SELECT id, amount, net, status, destination, source, created_at AS createdAt,
+		        bank_code, payout_name
 		 FROM withdrawals WHERE user_id = ? ORDER BY created_at DESC LIMIT ?`,
 		userId,
 		limit

@@ -3,16 +3,29 @@ import type { Actions, PageServerLoad } from './$types';
 import { cancelWithdrawal, payoutHistory, recentLedger, requestWithdrawal, withdrawState } from '#lib/server/engine';
 import { WITHDRAW } from '#lib/config';
 import { db as getDb } from '#lib/server/bindings';
-import { normalisePhone } from '#lib/server/crypto';
+import { BANK_BY_CODE, BANKS, isBankCode, normaliseBankNumber, type BankCode } from '#lib/banks';
+
+export interface PayoutAccount {
+	bankCode: BankCode;
+	accountNumber: string;
+	accountName: string;
+}
 
 export const load: PageServerLoad = async ({ locals }) => {
 	const db = getDb();
 	const userId = locals.user!.id;
 
-	const [state, history, ledger] = await Promise.all([
+	const [state, history, ledger, accounts] = await Promise.all([
 		withdrawState(db, userId),
 		payoutHistory(db, userId),
-		recentLedger(db, userId)
+		recentLedger(db, userId),
+		db
+			.prepare(
+				`SELECT bank_code, account_number, account_name FROM payout_accounts
+				 WHERE user_id = ? ORDER BY created_at ASC`
+			)
+			.bind(userId)
+			.all<{ bank_code: string; account_number: string; account_name: string }>()
 	]);
 
 	return {
@@ -20,9 +33,15 @@ export const load: PageServerLoad = async ({ locals }) => {
 		history,
 		ledger,
 		withdraw: WITHDRAW,
-		gcash: locals.user!.gcash,
-		payoutLocked: state.open.length > 0,
-		payoutName: locals.user!.payoutName
+		accounts: (accounts.results ?? [])
+			.filter((r) => isBankCode(r.bank_code))
+			.map((r) => ({
+				bankCode: r.bank_code as BankCode,
+				accountNumber: r.account_number,
+				accountName: r.account_name
+			})) satisfies PayoutAccount[],
+		banks: BANKS,
+		payoutLocked: state.open.length > 0
 	};
 };
 
@@ -49,21 +68,32 @@ export const actions: Actions = {
 	savePayout: async ({ request, locals }) => {
 		const db = getDb();
 		const form = await request.formData();
-		const rawNumber = String(form.get('gcash') ?? '').trim();
+		const bankRaw = String(form.get('bank') ?? '').trim().toUpperCase();
+		const rawNumber = String(form.get('number') ?? '').trim();
 		const rawName = String(form.get('name') ?? '').trim();
 
-		const gcash = normalisePhone(rawNumber);
-		if (!gcash) {
+		if (!isBankCode(bankRaw)) {
+			return fail(400, { error: 'Choose GCash, Maya, or GoTyme Bank.', intent: 'payout' });
+		}
+		const bankCode = bankRaw;
+		const bank = BANK_BY_CODE[bankCode];
+		const accountNumber = normaliseBankNumber(bankCode, rawNumber);
+		if (!accountNumber) {
 			return fail(400, {
-				error: 'Use a PH mobile number, e.g. 09171234567.',
-				intent: 'payout'
+				error:
+					bankCode === 'GTB'
+						? 'Enter a valid GoTyme account number (9–16 digits).'
+						: `Use a PH mobile number for ${bank.label}, e.g. 09171234567.`,
+				intent: 'payout',
+				bank: bankCode
 			});
 		}
-		const payoutName = cleanPayoutName(rawName);
-		if (!payoutName) {
+		const accountName = cleanPayoutName(rawName);
+		if (!accountName) {
 			return fail(400, {
-				error: 'Enter the GCash account holder\'s real full name (letters, spaces, dots, hyphens).',
-				intent: 'payout'
+				error: `Enter the ${bank.label} account holder's real full name (letters, spaces, dots, hyphens).`,
+				intent: 'payout',
+				bank: bankCode
 			});
 		}
 
@@ -74,43 +104,111 @@ export const actions: Actions = {
 		if (await hasOpenPayout(db, locals.user!.id)) {
 			return fail(400, {
 				error: 'Payout details are locked while a payout is in progress.',
-				intent: 'payout'
+				intent: 'payout',
+				bank: bankCode
 			});
 		}
 
+		const now = Date.now();
 		await db
-			.prepare('UPDATE users SET gcash_number = ?, payout_name = ? WHERE id = ?')
-			.bind(gcash, payoutName, locals.user!.id)
+			.prepare(
+				`INSERT INTO payout_accounts (user_id, bank_code, account_number, account_name, created_at, updated_at)
+				 VALUES (?, ?, ?, ?, ?, ?)
+				 ON CONFLICT(user_id, bank_code) DO UPDATE SET
+				   account_number = excluded.account_number,
+				   account_name = excluded.account_name,
+				   updated_at = excluded.updated_at`
+			)
+			.bind(locals.user!.id, bankCode, accountNumber, accountName, now, now)
 			.run();
 
-		locals.user!.gcash = gcash;
-		locals.user!.payoutName = payoutName;
+		// Keep the legacy users columns mirroring GCash for older admin/report queries.
+		if (bankCode === 'GCASH') {
+			await db
+				.prepare('UPDATE users SET gcash_number = ?, payout_name = ? WHERE id = ?')
+				.bind(accountNumber, accountName, locals.user!.id)
+				.run();
+			locals.user!.gcash = accountNumber;
+			locals.user!.payoutName = accountName;
+		}
 
-		return { savedPayout: true, gcash, payoutName };
+		return { savedPayout: true, bank: bankCode, bankLabel: bank.label, number: accountNumber, name: accountName };
+	},
+
+	removePayout: async ({ request, locals }) => {
+		const db = getDb();
+		const form = await request.formData();
+		const bankRaw = String(form.get('bank') ?? '').trim().toUpperCase();
+		if (!isBankCode(bankRaw)) {
+			return fail(400, { error: 'Choose a payout account to remove.', intent: 'payout' });
+		}
+		if (await hasOpenPayout(db, locals.user!.id)) {
+			return fail(400, {
+				error: 'Payout details are locked while a payout is in progress.',
+				intent: 'payout',
+				bank: bankRaw
+			});
+		}
+		await db
+			.prepare('DELETE FROM payout_accounts WHERE user_id = ? AND bank_code = ?')
+			.bind(locals.user!.id, bankRaw)
+			.run();
+		if (bankRaw === 'GCASH') {
+			await db
+				.prepare('UPDATE users SET gcash_number = NULL, payout_name = NULL WHERE id = ?')
+				.bind(locals.user!.id)
+				.run();
+			locals.user!.gcash = null;
+			locals.user!.payoutName = null;
+		}
+		return { removedPayout: true, bank: bankRaw, bankLabel: BANK_BY_CODE[bankRaw].label };
 	},
 
 	withdraw: async ({ request, locals }) => {
 		const db = getDb();
 		const form = await request.formData();
 		const amount = Number(form.get('amount'));
-		const source = 'earned' as const;
-
-		const row = await db
-			.prepare('SELECT gcash_number, payout_name FROM users WHERE id = ?')
-			.bind(locals.user!.id)
-			.first<{ gcash_number: string | null; payout_name: string | null }>();
-		const destination = row?.gcash_number ?? '';
-		if (!destination || !row?.payout_name) {
+		const bankRaw = String(form.get('bank') ?? '').trim().toUpperCase();
+		if (!isBankCode(bankRaw)) {
 			return fail(400, {
-				error: 'Save your GCash number and account name in Payout details first.',
+				error: 'Choose a payout account: GCash, Maya, or GoTyme.',
+				intent: 'withdraw'
+			});
+		}
+		const bank = BANK_BY_CODE[bankRaw];
+		const account = await db
+			.prepare(
+				`SELECT account_number, account_name FROM payout_accounts
+				 WHERE user_id = ? AND bank_code = ?`
+			)
+			.bind(locals.user!.id, bankRaw)
+			.first<{ account_number: string; account_name: string }>();
+		if (!account) {
+			return fail(400, {
+				error: `Add your ${bank.label} account in Payout details first.`,
 				intent: 'withdraw'
 			});
 		}
 
-		const result = await requestWithdrawal(db, locals.user!.id, amount, destination, source);
+		const result = await requestWithdrawal(
+			db,
+			locals.user!.id,
+			amount,
+			account.account_number,
+			'earned',
+			Date.now(),
+			bankRaw,
+			account.account_name
+		);
 		if (!result.ok) return fail(400, { error: result.error, intent: 'withdraw' });
 
-		return { requested: result.data.net, fee: result.data.fee, amount };
+		return {
+			requested: result.data.net,
+			fee: result.data.fee,
+			amount,
+			bankLabel: bank.label,
+			number: account.account_number
+		};
 	},
 
 	cancel: async ({ request, locals }) => {
