@@ -81,7 +81,7 @@
 		<div
 			role="dialog"
 			aria-label="Notifications"
-			class="enter-pop fixed inset-x-3 top-[3.65rem] z-50 overflow-hidden rounded-2xl border border-white/15 bg-forest-800/70 shadow-[0_18px_40px_-18px_rgba(4,38,28,0.75)] backdrop-blur-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2.5 sm:w-[22rem]"
+			class="enter-pop fixed inset-x-3 top-[3.65rem] z-50 overflow-hidden rounded-2xl border border-white/15 bg-forest-900/95 shadow-[0_18px_40px_-18px_rgba(4,38,28,0.75)] backdrop-blur-2xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2.5 sm:w-[22rem]"
 		>
 			<div class="flex items-center justify-between border-b border-white/10 bg-white/5 px-4 py-3">
 				<h2 class="flex items-center gap-2 text-sm font-bold text-white">
