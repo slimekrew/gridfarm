@@ -1,9 +1,11 @@
 /**
  * The money engine.
  *
- * Two buckets, both cashable, kept visually separate:
- *   `available` (shown as "Credit")  — top-up money. Buys farms, or cashes out.
- *   `earned`    (shown as "Earned")  — farm income + referral commission.
+ * Two buckets:
+ *   `available` (legacy "Credit") — unused by checkout; overpayments and promo
+ *                                    credits land in `earned` so they are cashable.
+ *   `earned`                      — farm income, referral commission, overpayment
+ *                                    credits. The only bucket the wallet spends.
  * Withdrawals name their `source`, so a cancel or reject restores the right bucket.
  *
  * Invariants:
@@ -361,8 +363,7 @@ export function isCashoutWindowOpen(now: number = Date.now()): boolean {
 	return hour >= WITHDRAW.windowStartHour && hour < WITHDRAW.windowEndHour;
 }
 
-export async function withdrawState(db: DB, userId: string): Promise<WithdrawState> {
-	const now = Date.now();
+export async function withdrawState(db: DB, userId: string, now: number = Date.now()): Promise<WithdrawState> {
 	const bounds = manilaDayBounds(now);
 	const [openOrders, last, farmCount, account, dailyCount] = await Promise.all([
 		all<{ id: string; amount: number; net: number; status: string; source: string; created_at: number }>(
@@ -382,7 +383,8 @@ export async function withdrawState(db: DB, userId: string): Promise<WithdrawSta
 		first<{ n: number }>(
 			db,
 			`SELECT COUNT(*) AS n FROM withdrawals
-			 WHERE user_id = ? AND created_at >= ? AND created_at < ?`,
+			 WHERE user_id = ? AND created_at >= ? AND created_at < ?
+			   AND status NOT IN ('CANCELLED', 'REJECTED')`,
 			userId,
 			bounds.start,
 			bounds.end
@@ -440,19 +442,19 @@ export async function requestWithdrawal(
 	userId: string,
 	amount: number,
 	destination: string,
-	source: WithdrawSource = 'earned'
+	source: WithdrawSource = 'earned',
+	now: number = Date.now()
 ): Promise<Result<{ id: string; net: number; fee: number }>> {
 	if (!Number.isInteger(amount)) return { ok: false, error: 'Whole pesos only.' };
 	if (amount < WITHDRAW.min) return { ok: false, error: `Minimum payout is ₱${WITHDRAW.min}.` };
 	if (amount > WITHDRAW.max) return { ok: false, error: `Maximum payout is ₱${WITHDRAW.max}.` };
 
-	const state = await withdrawState(db, userId);
+	const state = await withdrawState(db, userId, now);
 	if (!state.canRequest) return { ok: false, error: state.reason ?? 'Payout not available yet.' };
 
 	const fee = feeFor(amount);
 	const net = netOf(amount);
 	const id = newId('wdr');
-	const now = Date.now();
 	const bounds = manilaDayBounds(now);
 
 	// Hold, not debit. The amount leaves its bucket immediately so it cannot be
@@ -475,15 +477,17 @@ export async function requestWithdrawal(
 	}
 
 	try {
-		// Up to WITHDRAW.dailyLimit requests per Asia/Manila day, re-asserted in
-		// the INSERT so concurrent requests cannot exceed the cap.
+		// Up to WITHDRAW.dailyLimit live requests per Asia/Manila day, re-asserted
+		// in the INSERT so concurrent requests cannot exceed the cap. Cancelled
+		// and rejected requests release their daily slot.
 		const created = await guardedUpdate(
 			db,
 			`INSERT INTO withdrawals (id, user_id, amount, fee, net, status, destination, source, created_at, updated_at)
 			 SELECT ?, ?, ?, ?, ?, 'REQUESTED', ?, ?, ?, ?
 			 WHERE EXISTS (SELECT 1 FROM farms WHERE user_id = ?)
 			 AND (SELECT COUNT(*) FROM withdrawals
-			      WHERE user_id = ? AND created_at >= ? AND created_at < ?) < ?`,
+			      WHERE user_id = ? AND created_at >= ? AND created_at < ?
+			        AND status NOT IN ('CANCELLED', 'REJECTED')) < ?`,
 			id,
 			userId,
 			amount,
@@ -501,7 +505,7 @@ export async function requestWithdrawal(
 		);
 		if (!created) {
 			await restoreHold(db, userId, source, amount);
-			const after = await withdrawState(db, userId);
+			const after = await withdrawState(db, userId, now);
 			return { ok: false, error: after.reason ?? 'Payout not available yet.' };
 		}
 		await recordLedger(
@@ -539,7 +543,8 @@ export async function cancelWithdrawal(db: DB, userId: string, id: string): Prom
 
 	const updated = await guardedUpdate(
 		db,
-		`UPDATE withdrawals SET status = 'CANCELLED', updated_at = ? WHERE id = ? AND status = 'REQUESTED'`,
+		`UPDATE withdrawals SET status = 'CANCELLED', updated_at = ?
+		 WHERE id = ? AND status = 'REQUESTED' AND sending_at IS NULL`,
 		Date.now(),
 		id
 	);
@@ -583,14 +588,22 @@ export async function adminAdvance(
 		if (row.status !== 'PROCESSING' && row.status !== 'REQUESTED') {
 			return { ok: false, error: 'Only approved payouts can be sent.' };
 		}
+		// A payout already submitted to GKAS must settle through its webhook, never
+		// through a manual mark-sent: releasing the hold here would pay twice.
 		const ok = await guardedUpdate(
 			db,
 			`UPDATE withdrawals SET status = 'SENT', updated_at = ?
-			 WHERE id = ? AND status IN ('PROCESSING', 'REQUESTED')`,
+			 WHERE id = ? AND status IN ('PROCESSING', 'REQUESTED')
+			   AND provider_order_no IS NULL AND sending_at IS NULL`,
 			now,
 			id
 		);
-		if (!ok) return { ok: false, error: 'State changed.' };
+		if (!ok) {
+			return {
+				ok: false,
+				error: 'State changed, or this payout was already submitted to GKAS.'
+			};
+		}
 
 		await run(
 			db,
@@ -599,7 +612,14 @@ export async function adminAdvance(
 			row.net,
 			row.user_id
 		);
-		await recordLedger(db, row.user_id, 'WITHDRAW_SENT', -row.net, id, 'Payout sent');
+		await recordLedger(
+			db,
+			row.user_id,
+			'WITHDRAW_SENT',
+			-row.amount,
+			id,
+			`Payout sent (net ₱${row.net})`
+		);
 		return { ok: true, data: { status: 'SENT' } };
 	}
 
@@ -607,10 +627,24 @@ export async function adminAdvance(
 	if (row.status === 'SENT' || row.status === 'REJECTED' || row.status === 'CANCELLED') {
 		return { ok: false, error: 'That payout is already final.' };
 	}
+	// A payout with a provider order number is in GKAS's hands; returning the hold
+	// while the gateway can still pay out would refund and pay at the same time.
+	const inFlight = await first<{ provider_order_no: string | null; sending_at: number | null }>(
+		db,
+		'SELECT provider_order_no, sending_at FROM withdrawals WHERE id = ?',
+		id
+	);
+	if (inFlight?.provider_order_no || inFlight?.sending_at) {
+		return {
+			ok: false,
+			error: 'This payout is in GKAS\'s hands. Wait for the payout webhook to settle it.'
+		};
+	}
 	const ok = await guardedUpdate(
 		db,
 		`UPDATE withdrawals SET status = 'REJECTED', updated_at = ?
-		 WHERE id = ? AND status IN ('REQUESTED', 'PROCESSING')`,
+		 WHERE id = ? AND status IN ('REQUESTED', 'PROCESSING')
+		   AND provider_order_no IS NULL AND sending_at IS NULL`,
 		now,
 		id
 	);

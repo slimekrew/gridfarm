@@ -72,9 +72,61 @@
 		};
 	});
 
-	function handleSubmit() {
+	/**
+	 * Submits the checkout action as a SvelteKit JSON action and follows a
+	 * redirect result with a hard navigation. A native submit through the
+	 * dialog portal can stall without following the cross-origin payment URL;
+	 * this also re-enables the button when the action returns an error.
+	 */
+	async function handleSubmit(event: SubmitEvent) {
+		event.preventDefault();
+		if (paying) return;
+		const form = event.currentTarget as HTMLFormElement;
+		const formData = new FormData(form, event.submitter as HTMLElement | null);
+		const body = new URLSearchParams();
+		for (const [key, value] of formData.entries()) {
+			if (typeof value === 'string') body.set(key, value);
+		}
+
 		paying = true;
+		try {
+			const response = await fetch('?/buy', {
+				method: 'POST',
+				headers: {
+					accept: 'application/json',
+					'x-sveltekit-action': 'true'
+				},
+				body,
+				cache: 'no-store'
+			});
+			const result = (await response.json().catch(() => null)) as
+				| { type: 'redirect'; location: string }
+				| { type: 'failure'; data?: { error?: string } }
+				| { type: 'error'; error?: { message?: string } }
+				| { type: 'success' }
+				| null;
+
+			if (result?.type === 'redirect' && typeof result.location === 'string') {
+				window.location.assign(result.location);
+				return;
+			}
+			paying = false;
+			if (result?.type === 'failure') {
+				toast('error', result.data?.error ?? 'Could not start the checkout. Try again.');
+			} else if (result?.type === 'error') {
+				toast('error', result.error?.message ?? 'Could not start the checkout. Try again.');
+			} else {
+				await invalidateAll();
+			}
+		} catch {
+			paying = false;
+			toast('error', 'Could not start the checkout. Check your connection and try again.');
+		}
 	}
+
+	$effect(() => {
+		if (!open) paying = false;
+	});
 
 	const pendingTier = (id: string | null) => data.tiers.find((t) => t.id === id) ?? null;
 </script>

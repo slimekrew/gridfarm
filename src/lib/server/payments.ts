@@ -232,28 +232,35 @@ export async function createFarmOrder(db: DB, userId: string, tierId: string): P
 	return { ok: true, order: toView(row), reused: false };
 }
 
-/** Credits `available` if the slot filled before payment landed. Idempotent per order. */
+/**
+ * Credits the purchase to `earned` if the slot filled before payment landed.
+ * The ledger insert doubles as the idempotency claim so concurrent settlement
+ * paths (webhook, return-check, cron) can never credit one order twice.
+ */
 async function creditFarmPayment(db: DB, order: PaymentOrderRow): Promise<void> {
-	const already = await first<{ id: string }>(
+	const now = Date.now();
+	const claimed = await guardedUpdate(
 		db,
-		`SELECT id FROM ledger WHERE user_id = ? AND kind = 'FARM_CREDIT' AND ref = ? LIMIT 1`,
+		`INSERT INTO ledger (id, user_id, kind, amount, ref, note, created_at)
+		 SELECT ?, ?, 'FARM_CREDIT', ?, ?, 'Farm slot filled — payment credited to balance', ?
+		 WHERE NOT EXISTS (
+			SELECT 1 FROM ledger WHERE user_id = ? AND kind = 'FARM_CREDIT' AND ref = ?
+		 )`,
+		newId('led'),
+		order.user_id,
+		order.amount,
+		order.id,
+		now,
 		order.user_id,
 		order.id
 	);
-	if (already) return;
+	if (!claimed) return;
 	await guardedUpdate(
 		db,
-		'UPDATE accounts SET available = available + ? WHERE user_id = ?',
+		'UPDATE accounts SET earned = earned + ?, lifetime_earned = lifetime_earned + ? WHERE user_id = ?',
+		order.amount,
 		order.amount,
 		order.user_id
-	);
-	await recordLedger(
-		db,
-		order.user_id,
-		'FARM_CREDIT',
-		order.amount,
-		order.id,
-		'Farm slot filled — payment credited to balance'
 	);
 }
 
@@ -296,18 +303,20 @@ export async function settlePayInFromGateway(
 	const lastResponse = JSON.stringify(gateway);
 
 	if (remoteStatus === 'success') {
-		const gross = Math.round(Number(gateway.grossAmount));
-		if (!Number.isFinite(gross) || gross !== order.amount) {
+		const gross = Number(gateway.grossAmount);
+		// A mismatch is never terminal: keep the order claimable so a corrected
+		// gateway response (or manual settlement) can still fulfil a paid order.
+		if (!Number.isFinite(gross) || Math.round(gross) !== order.amount) {
 			await run(
 				db,
-				`UPDATE payment_orders SET status = 'FAILED', error = ?, last_response = ?, updated_at = ?
-				 WHERE id = ? AND status IN ('PENDING', 'EXPIRED', 'PAID')`,
+				`UPDATE payment_orders SET error = ?, last_response = ?, updated_at = ?
+				 WHERE id = ? AND status IN ('PENDING', 'EXPIRED')`,
 				`Amount mismatch: gateway ${gateway.grossAmount} vs order ${order.amount}`,
 				lastResponse,
 				now,
 				order.id
 			);
-			return { settled: false, status: 'FAILED', tier: (order.tier as TierId | null) ?? null };
+			return { settled: false, status: order.status, tier: (order.tier as TierId | null) ?? null };
 		}
 
 		const feeCents =
@@ -546,6 +555,49 @@ export async function sendWithdrawalViaGkas(
 	}
 
 	const now = Date.now();
+	// Claim the row BEFORE calling GKAS. `sending_at` marks a relay call in
+	// flight; cancel, reject and manual mark-sent all refuse while it is set, so
+	// the hold cannot be released while the gateway may still pay out.
+	const claimed = await guardedUpdate(
+		db,
+		`UPDATE withdrawals SET sending_at = ?, updated_at = ?
+		 WHERE id = ? AND provider_order_no IS NULL AND sending_at IS NULL
+		   AND status IN ('REQUESTED', 'PROCESSING')`,
+		now,
+		now,
+		row.id
+	);
+	if (!claimed) {
+		const current = await first<{
+			status: string;
+			provider_order_no: string | null;
+			sending_at: number | null;
+		}>(
+			db,
+			'SELECT status, provider_order_no, sending_at FROM withdrawals WHERE id = ?',
+			row.id
+		);
+		if (current?.provider_order_no) {
+			return { ok: false, error: 'This payout was already submitted to GKAS.' };
+		}
+		if (current?.sending_at) {
+			return { ok: false, error: 'This payout is already being submitted to GKAS.' };
+		}
+		return { ok: false, error: 'That payout is already final.' };
+	}
+
+	const releaseClaim = async (error: string) => {
+		await run(
+			db,
+			`UPDATE withdrawals SET sending_at = NULL, payout_error = ?, updated_at = ?
+			 WHERE id = ? AND sending_at = ? AND provider_order_no IS NULL`,
+			error,
+			Date.now(),
+			row.id,
+			now
+		);
+	};
+
 	const result = await createPayOut({
 		amount: row.net,
 		bankNumber: row.destination,
@@ -556,37 +608,36 @@ export async function sendWithdrawalViaGkas(
 
 	if (!result.ok) {
 		const message = gkasErrorMessage(result.code, result.message);
-		await run(
-			db,
-			'UPDATE withdrawals SET payout_error = ?, updated_at = ? WHERE id = ?',
-			`${result.code}: ${message}`,
-			now,
-			row.id
-		);
+		await releaseClaim(`${result.code}: ${message}`);
 		return { ok: false, error: message };
 	}
 
 	const providerOrderNo = typeof result.data.orderNo === 'string' ? result.data.orderNo : '';
 	if (!providerOrderNo) {
-		await run(
-			db,
-			'UPDATE withdrawals SET payout_error = ?, updated_at = ? WHERE id = ?',
-			'Gateway response missing orderNo',
-			now,
-			row.id
-		);
+		await releaseClaim('Gateway response missing orderNo');
 		return { ok: false, error: 'Payout gateway returned an incomplete response. Try again.' };
 	}
 
-	await run(
+	const stored = await guardedUpdate(
 		db,
 		`UPDATE withdrawals
-		 SET provider_order_no = ?, payout_error = NULL, status = 'PROCESSING', updated_at = ?
-		 WHERE id = ? AND status IN ('REQUESTED', 'PROCESSING')`,
+		 SET provider_order_no = ?, sending_at = NULL, payout_error = NULL,
+		     status = 'PROCESSING', updated_at = ?
+		 WHERE id = ? AND sending_at = ? AND provider_order_no IS NULL
+		   AND status IN ('REQUESTED', 'PROCESSING')`,
 		providerOrderNo,
-		now,
-		row.id
+		Date.now(),
+		row.id,
+		now
 	);
+	if (!stored) {
+		// The row moved while the gateway call was in flight. The provider order
+		// exists, so surface it rather than silently dropping the reference.
+		return {
+			ok: false,
+			error: `GKAS accepted payout ${providerOrderNo} but the payout row changed state; reconcile it manually.`
+		};
+	}
 	return { ok: true, providerOrderNo, status: 'PROCESSING' };
 }
 
@@ -598,10 +649,11 @@ export async function reconcilePayoutByProviderOrderNo(db: DB, providerOrderNo: 
 		amount: number;
 		net: number;
 		status: string;
+		source: string;
 		provider_order_no: string | null;
 	}>(
 		db,
-		'SELECT id, user_id, amount, net, status, provider_order_no FROM withdrawals WHERE provider_order_no = ?',
+		'SELECT id, user_id, amount, net, status, source, provider_order_no FROM withdrawals WHERE provider_order_no = ?',
 		providerOrderNo
 	);
 	if (!row) return;
@@ -628,18 +680,45 @@ export async function reconcilePayoutByProviderOrderNo(db: DB, providerOrderNo: 
 			row.net,
 			row.user_id
 		);
-		await recordLedger(db, row.user_id, 'WITHDRAW_SENT', -row.net, row.id, 'Payout sent via GCash');
+		await recordLedger(
+			db,
+			row.user_id,
+			'WITHDRAW_SENT',
+			-row.amount,
+			row.id,
+			`Payout sent via GCash (net ₱${row.net})`
+		);
 		return;
 	}
 
 	if (status === 'failed' || status === 'cancelled') {
-		await run(
+		// Gateway terminally rejected the payout: release the hold so the money
+		// returns to the user instead of sitting in PROCESSING forever.
+		const released = await guardedUpdate(
 			db,
-			`UPDATE withdrawals SET payout_error = ?, updated_at = ?
+			`UPDATE withdrawals SET status = 'REJECTED', payout_error = ?, updated_at = ?
 			 WHERE id = ? AND status = 'PROCESSING'`,
 			`GKAS payout ${status}`,
 			now,
 			row.id
+		);
+		if (!released) return;
+		await run(
+			db,
+			row.source === 'credit'
+				? 'UPDATE accounts SET available = available + ?, held = held - ? WHERE user_id = ?'
+				: 'UPDATE accounts SET earned = earned + ?, held = held - ? WHERE user_id = ?',
+			row.amount,
+			row.amount,
+			row.user_id
+		);
+		await recordLedger(
+			db,
+			row.user_id,
+			'WITHDRAW_RELEASE',
+			row.amount,
+			row.id,
+			`Payout rejected by gateway (${status}) — funds returned`
 		);
 	}
 }
@@ -742,23 +821,23 @@ export async function handleGkasWebhook(
 		'cf-connecting-ip': headers['cf-connecting-ip'] ?? null
 	});
 
+	if (!verified) {
+		// Unverified callers are rejected before anything is written to D1.
+		return { status: 401, body: { success: false, code: 'INVALID_SIGNATURE' } };
+	}
+
 	await run(
 		db,
 		`INSERT INTO payment_events (id, provider_order_no, event, signature, verified, headers, payload, received_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		 VALUES (?, ?, ?, ?, 1, ?, ?, ?)`,
 		newId('pev'),
 		providerOrderNo,
 		event,
 		signature,
-		verified ? 1 : 0,
 		headerSnapshot,
 		rawBody.slice(0, 32_768),
 		Date.now()
 	).catch(() => {});
-
-	if (!verified) {
-		return { status: 401, body: { success: false, code: 'INVALID_SIGNATURE' } };
-	}
 
 	if (!providerOrderNo) {
 		return { status: 200, body: { ok: true, ignored: true } };

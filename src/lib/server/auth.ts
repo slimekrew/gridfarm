@@ -23,7 +23,7 @@ export interface SessionUser {
 
 export interface AccountSnapshot {
 	userId: string;
-	/** Top-up credit. Buys farms; never withdrawable. */
+	/** Legacy credit balance; new credits are booked to `earned`. */
 	credit: number;
 	/** Farm income plus referral commission. Withdrawable. */
 	earned: number;
@@ -182,6 +182,24 @@ export async function login(db: DB, email: string, password: string): Promise<Au
 
 	const sessionId = await createSession(db, row.id);
 	return { ok: true, userId: row.id, sessionId };
+}
+
+/**
+ * Verifies credentials and returns the user id without creating a session.
+ * Used by the admin desk so a non-admin login never mints a session row.
+ */
+export async function authenticate(
+	db: DB,
+	email: string,
+	password: string
+): Promise<{ ok: true; userId: string; isAdmin: boolean } | { ok: false; error: string }> {
+	const row = await first<UserRow>(db, 'SELECT * FROM users WHERE email = ? LIMIT 1', email.trim().toLowerCase());
+	if (!row) return { ok: false, error: 'Email or password is wrong.' };
+
+	const valid = await verifyPassword(password, row.password_hash, row.salt);
+	if (!valid) return { ok: false, error: 'Email or password is wrong.' };
+
+	return { ok: true, userId: row.id, isAdmin: row.is_admin === 1 };
 }
 
 export async function createSession(db: DB, userId: string): Promise<string> {

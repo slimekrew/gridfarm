@@ -95,15 +95,6 @@ export function hoursSince(ms: number): number {
 	return (Date.now() - ms) / 3_600_000;
 }
 
-export function hoursUntilNextWindow(): number {
-	// Payout windows are 09:00 and 21:00 Asia/Manila.
-	const now = new Date();
-	const manila = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Manila' }));
-	const hours = manila.getHours();
-	const target = hours < 9 ? 9 : hours < 21 ? 21 : 33;
-	return target - hours - manila.getMinutes() / 60;
-}
-
 /**
  * Compact "time until" for a future timestamp: `23h 41m`, `04m 12s`, `now`.
  * Used for the per-farm 24h payout clock, so it counts in hours and minutes

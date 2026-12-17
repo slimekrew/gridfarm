@@ -2,9 +2,16 @@ import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { db as getDb } from '#lib/server/bindings';
 import { handleGkasWebhook } from '#lib/server/payments';
+import { checkRateLimit } from '#lib/server/ratelimit';
 
 /** GKAS B2B Gateway webhook receiver. Signature is verified before any settlement. */
-export const POST: RequestHandler = async ({ request }) => {
+export const POST: RequestHandler = async ({ request, getClientAddress }) => {
+	// This route is exempt from the global page limits; gate it here so an
+	// unauthenticated caller cannot hammer the relay or the database.
+	const limit = await checkRateLimit(getDb(), `webhook:ip:${getClientAddress()}`, 120, 60_000);
+	if (!limit.allowed) {
+		return json({ success: false, code: 'RATE_LIMITED' }, { status: 429 });
+	}
 	const db = getDb();
 	const rawBody = await request.text();
 	if (rawBody.length > 64 * 1024) {
