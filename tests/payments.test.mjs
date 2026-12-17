@@ -351,7 +351,7 @@ test('payout in flight cannot be cancelled, rejected, or manually marked sent; w
 		'usr_c'
 	);
 	assert.equal(acct.held, 0);
-	assert.equal(acct.lifetime_withdrawn, 189, 'lifetime withdrawn tracks the net payout (200 - 11 fee)');
+	assert.equal(acct.lifetime_withdrawn, 195, 'lifetime withdrawn tracks the net payout (200 - 5 fee)');
 	const ledgerSent = await first(
 		`SELECT amount FROM ledger WHERE user_id = ? AND kind = 'WITHDRAW_SENT'`,
 		'usr_c'
@@ -362,7 +362,7 @@ test('payout in flight cannot be cancelled, rejected, or manually marked sent; w
 	await call('webhook', raw, signWebhook(raw));
 	const acct2 = await first('SELECT held, lifetime_withdrawn FROM accounts WHERE user_id = ?', 'usr_c');
 	assert.equal(acct2.held, 0);
-	assert.equal(acct2.lifetime_withdrawn, 189);
+	assert.equal(acct2.lifetime_withdrawn, 195);
 });
 
 test('failed GKAS payout releases the hold and returns funds to earned', async () => {
@@ -433,7 +433,7 @@ test('Maya and GoTyme payouts send the selected bankCode and snapshotted account
 		assert.equal(body.bankCode, bank);
 		assert.equal(body.bankNumber, number);
 		assert.equal(body.realname, name);
-		assert.equal(body.amount, 189);
+		assert.equal(body.amount, 195);
 		const row = await first('SELECT bank_code, destination, payout_name FROM withdrawals WHERE id = ?', req.data.id);
 		assert.equal(row.bank_code, bank);
 		assert.equal(row.destination, number);

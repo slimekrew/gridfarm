@@ -71,8 +71,8 @@ export const PAYOUT_INTERVAL_MS = 24 * 60 * 60 * 1000;
 export const WITHDRAW = {
 	min: 100,
 	max: 50000,
-	feeRate: 0.04,
-	feeFlat: 3,
+	feeRate: 0.025,
+	feeFlat: 0,
 	/** Payout window and daily cap, in Asia/Manila (UTC+8). */
 	windowStartHour: 11,
 	windowEndHour: 23,

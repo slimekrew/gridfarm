@@ -503,7 +503,7 @@
 
 					<div class="recessed px-4 py-3.5 text-sm">
 						<div class="flex justify-between text-ink-500">
-							<span>Fee ({(data.withdraw.feeRate * 100).toFixed(0)}% + {money(data.withdraw.feeFlat)})</span>
+							<span>Fee ({Number((data.withdraw.feeRate * 100).toFixed(2))}%{data.withdraw.feeFlat ? ` + ${money(data.withdraw.feeFlat)}` : ''})</span>
 							<span class="num">−{money(fee)}</span>
 						</div>
 						<div class="mt-2 flex justify-between border-t border-dashed border-line-strong pt-2.5 font-semibold text-ink-900">
@@ -548,7 +548,7 @@
 				</li>
 				<li class="flex items-start justify-between gap-3">
 					<span class="text-ink-500">Fee</span>
-					<span class="num font-semibold text-ink-800">{(data.withdraw.feeRate * 100).toFixed(0)}% + {money(data.withdraw.feeFlat)}</span>
+					<span class="num font-semibold text-ink-800">{Number((data.withdraw.feeRate * 100).toFixed(2))}%{data.withdraw.feeFlat ? ` + ${money(data.withdraw.feeFlat)}` : ''}</span>
 				</li>
 				<li class="flex items-start justify-between gap-3">
 					<span class="text-ink-500">Daily limit</span>
