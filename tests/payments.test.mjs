@@ -475,6 +475,44 @@ test('payout_accounts allows only one account per bank per user', async () => {
 	assert.equal(count.n, 2);
 });
 
+test('observed GKAS payin.success webhook body verifies, logs, and settles the order', async () => {
+	await seedUser('usr_obs', 0);
+	await seedPaymentOrder('pay_obs', 'usr_obs', 200, 't1', 'PAYIN1797519070505204');
+	const raw = JSON.stringify({
+		event: 'payin.success',
+		merchantId: 'M108704',
+		orderNo: 'PAYIN1797519070505204',
+		tradeNo: 'H88261217225110643068',
+		status: 'success',
+		amount: 800,
+		netAmount: 780,
+		fee: 20,
+		channel: 'GCASH',
+		timestamp: 1797519125628
+	});
+	const headers = {
+		...signWebhook(raw),
+		'user-agent': 'GKAS-Webhook/3.0',
+		'cf-connecting-ip': '217.160.150.100'
+	};
+	const res = await call('webhook', raw, headers);
+	assert.equal(res.status, 200);
+
+	const ev = await first(
+		'SELECT provider_order_no, event, verified, headers, payload FROM payment_events WHERE provider_order_no = ?',
+		'PAYIN1797519070505204'
+	);
+	assert.equal(ev.event, 'payin.success');
+	assert.equal(ev.verified, 1);
+	assert.match(ev.headers, /GKAS-Webhook\/3\.0/);
+	assert.match(ev.payload, /H88261217225110643068/);
+
+	const order = await first('SELECT status FROM payment_orders WHERE id = ?', 'pay_obs');
+	assert.equal(order.status, 'FULFILLED');
+	const farm = await first('SELECT tier FROM farms WHERE user_id = ?', 'usr_obs');
+	assert.equal(farm.tier, 't1');
+});
+
 test('invalid webhook signatures are rejected without writing payment_events', async () => {
 	const before = await first('SELECT COUNT(*) AS n FROM payment_events');
 	const res = await call('webhook', '{"orderNo":"PAYIN_x","status":"success"}', {
