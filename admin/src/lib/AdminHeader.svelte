@@ -10,7 +10,8 @@
 		{ href: '/withdrawals', label: 'Withdrawals', icon: 'receipt' as const },
 		{ href: '/users', label: 'Users', icon: 'users' as const },
 		{ href: '/payments', label: 'Payments', icon: 'banknote' as const },
-		{ href: '/popup', label: 'Popup', icon: 'sparkles' as const }
+		{ href: '/popup', label: 'Popup', icon: 'sparkles' as const },
+		{ href: '/notifications', label: 'Notifs', icon: 'bell' as const }
 	];
 
 	const path = $derived(page.url.pathname);

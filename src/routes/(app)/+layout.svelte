@@ -7,6 +7,7 @@
 	import { toast } from '#lib/toast.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import Brand from '#lib/components/Brand.svelte';
+	import NotificationBell from '#lib/components/NotificationBell.svelte';
 
 	let { data, children }: { data: LayoutData; children: Snippet } = $props();
 
@@ -91,6 +92,7 @@
 			</nav>
 
 			<div class="flex items-center gap-1.5">
+				<NotificationBell feed={data.notifications} />
 				<a
 					href="/wallet"
 					aria-label="Earned balance: {money(earned)}"
