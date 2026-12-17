@@ -15,6 +15,7 @@ export interface SessionUser {
 	isAdmin: boolean;
 	createdAt: number;
 	activeDays: number;
+	lastActiveDay: string | null;
 	gcash: string | null;
 	gcashLocked: boolean;
 	payoutName: string | null;
@@ -73,6 +74,7 @@ function toSessionUser(row: UserRow): SessionUser {
 		isAdmin: row.is_admin === 1,
 		createdAt: row.created_at,
 		activeDays: row.active_days,
+		lastActiveDay: row.last_active_day,
 		gcash: row.gcash_number,
 		gcashLocked: row.gcash_locked === 1,
 		payoutName: row.payout_name ?? null,

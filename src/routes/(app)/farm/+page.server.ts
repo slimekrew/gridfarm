@@ -1,20 +1,22 @@
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { activeSlotCounts, listFarms } from '#lib/server/engine';
+import { listFarms } from '#lib/server/engine';
 import { TIERS, PAYOUT_INTERVAL_MS, multipleOf } from '#lib/config';
 import { db as getDb } from '#lib/server/bindings';
-import { createFarmOrder, expireStaleOrders, listVisibleOrders, reconcileUserOrders } from '#lib/server/payments';
+import { createFarmOrder, listVisibleOrders, reconcileUserOrders } from '#lib/server/payments';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	const db = getDb();
 	const userId = locals.user!.id;
-	await expireStaleOrders(db, userId);
 
-	const [counts, farms, pendingOrders] = await Promise.all([
-		activeSlotCounts(db, userId),
+	// listVisibleOrders already filters expired rows; createFarmOrder handles
+	// expiry before inserting, so the page load does not need an expiry write.
+	const [farms, pendingOrders] = await Promise.all([
 		listFarms(db, userId),
 		listVisibleOrders(db, userId)
 	]);
+	const counts: Record<string, number> = {};
+	for (const farm of farms) counts[farm.tier] = (counts[farm.tier] ?? 0) + 1;
 
 	return {
 		tiers: TIERS.map((t) => ({

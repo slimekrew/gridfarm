@@ -4,12 +4,10 @@ import { cancelWithdrawal, payoutHistory, recentLedger, requestWithdrawal, withd
 import { WITHDRAW } from '#lib/config';
 import { db as getDb } from '#lib/server/bindings';
 import { normalisePhone } from '#lib/server/crypto';
-import { expireStaleOrders } from '#lib/server/payments';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	const db = getDb();
 	const userId = locals.user!.id;
-	await expireStaleOrders(db, userId);
 
 	const [state, history, ledger] = await Promise.all([
 		withdrawState(db, userId),

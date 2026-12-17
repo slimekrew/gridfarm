@@ -5,6 +5,11 @@ import { arcisHandle } from '@arcis/node/sveltekit';
 import { resolveSession, touchActiveDay, destroySession, SESSION_COOKIE } from '#lib/server/auth';
 import { bindingsAvailable, db as getDb } from '#lib/server/bindings';
 import { reconcileUserOrders } from '#lib/server/payments';
+import { dayKey } from '#lib/format';
+
+/** Isolate-local throttle: at most one background return-check per user per window. */
+const RECONCILE_WINDOW_MS = 30_000;
+const lastReconcileAt = new Map<string, number>();
 
 const CSP = [
 	"default-src 'self'",
@@ -96,7 +101,9 @@ const authHandle: Handle = async ({ event, resolve }) => {
 
 	event.locals.settledPayments = [];
 	if (user) {
-		await touchActiveDay(db, user);
+		// Only write when the day actually changes; `resolveSession` already carries
+		// last_active_day so most navigations skip a D1 write entirely.
+		if (user.lastActiveDay !== dayKey()) await touchActiveDay(db, user);
 		event.locals.user = user;
 
 		// Return-check runs in the background so a slow GKAS relay can never hold
@@ -107,11 +114,17 @@ const authHandle: Handle = async ({ event, resolve }) => {
 			!event.url.pathname.startsWith('/api/') &&
 			!isExemptPath(event.url.pathname);
 		if (isPageRequest) {
-			waitUntil(
-				reconcileUserOrders(db, user.id, { minIntervalMs: 20_000, limit: 1 }).catch(() => {
-					// Best-effort; failures leave the order pending for the next check.
-				})
-			);
+			const now = Date.now();
+			const last = lastReconcileAt.get(user.id) ?? 0;
+			if (now - last >= RECONCILE_WINDOW_MS) {
+				if (lastReconcileAt.size > 500) lastReconcileAt.clear();
+				lastReconcileAt.set(user.id, now);
+				waitUntil(
+					reconcileUserOrders(db, user.id, { minIntervalMs: 20_000, limit: 1 }).catch(() => {
+						// Best-effort; failures leave the order pending for the next check.
+					})
+				);
+			}
 		}
 	} else {
 		event.locals.user = null;
