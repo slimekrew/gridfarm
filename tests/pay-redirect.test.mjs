@@ -45,7 +45,8 @@ function startRelay(port) {
 			});
 			return;
 		}
-		send({ success: true, data: { orderNo: 'X', status: 'success', grossAmount: 200 } });
+		// GET /order for the pending pay-in checkout is still awaiting payment.
+		send({ success: true, data: { orderNo: url.searchParams.get('orderNo') ?? 'X', status: 'pending', grossAmount: 200 } });
 	});
 	return new Promise((resolve) => server.listen(port, '127.0.0.1', () => resolve(server)));
 }
@@ -182,6 +183,12 @@ test(
 			const payload = JSON.parse(jsonBody);
 			assert.equal(payload.type, 'redirect');
 			assert.equal(payload.location, expectedSecond);
+
+			// 2b. Authenticated page load still renders (background return-check uses waitUntil).
+			const page = await fetch(`${base}/farm`, {
+				headers: { cookie: 'gf_session=sessint1', 'user-agent': BROWSER_UA }
+			});
+			assert.equal(page.status, 200, `authenticated /farm must render; logs:\n${logs.slice(-1500)}`);
 
 			// 3. Unknown tier returns a failure payload (so the dialog re-enables the button).
 			const failure = await fetch(`${base}/farm?/buy`, {

@@ -453,6 +453,30 @@ test('blocks a second purchase while a pending payment is unexpired; allows it a
 	assert.equal(afterExpiry.ok, true);
 });
 
+test('expired and non-pending orders are hidden from the pending payments list', async () => {
+	await seedUser('usr_i', 0);
+	const created = await call('createFarmOrder', 'usr_i', 't1');
+	assert.equal(created.ok, true);
+	const visible = await call('listVisibleOrders', 'usr_i');
+	assert.equal(visible.length, 1);
+	assert.equal(visible[0].id, created.order.id);
+
+	// Once expired (or cancelled/failed), the order drops out of the list.
+	await sql(
+		`UPDATE payment_orders SET expires_at = ? WHERE id = ?`,
+		Date.now() - 1000,
+		created.order.id
+	);
+	const afterExpiry = await call('listVisibleOrders', 'usr_i');
+	assert.equal(afterExpiry.length, 0);
+
+	const another = await call('createFarmOrder', 'usr_i', 't1');
+	assert.equal(another.ok, true);
+	await sql(`UPDATE payment_orders SET status = 'CANCELLED' WHERE id = ?`, another.order.id);
+	const afterCancel = await call('listVisibleOrders', 'usr_i');
+	assert.equal(afterCancel.length, 0);
+});
+
 test('crediting a filled slot is idempotent across repeated settlements', async () => {
 	await seedUser('usr_f', 0);
 	for (const i of [1, 2, 3]) await seedFarm(`frm_f${i}`, 'usr_f');

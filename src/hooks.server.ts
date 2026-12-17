@@ -1,6 +1,6 @@
 import type { Handle } from '@sveltejs/kit/hooks';
 import { sequence } from '@sveltejs/kit/hooks';
-import { env } from 'cloudflare:workers';
+import { env, waitUntil } from 'cloudflare:workers';
 import { arcisHandle } from '@arcis/node/sveltekit';
 import { resolveSession, touchActiveDay, destroySession, SESSION_COOKIE } from '#lib/server/auth';
 import { bindingsAvailable, db as getDb } from '#lib/server/bindings';
@@ -99,24 +99,19 @@ const authHandle: Handle = async ({ event, resolve }) => {
 		await touchActiveDay(db, user);
 		event.locals.user = user;
 
-		// Return-check: when a signed-in user loads a page (or SvelteKit asks for
-		// fresh data), reconcile their recent pending orders with GKAS before the
-		// page loads run, throttled per order and capped per request.
+		// Return-check runs in the background so a slow GKAS relay can never hold
+		// up page rendering. The manual "I've paid — check payment" button and the
+		// cron sweep are the synchronous paths that refresh the UI.
 		const isPageRequest =
 			event.request.method === 'GET' &&
 			!event.url.pathname.startsWith('/api/') &&
 			!isExemptPath(event.url.pathname);
 		if (isPageRequest) {
-			try {
-				const outcome = await reconcileUserOrders(db, user.id, {
-					minIntervalMs: 20_000,
-					limit: 3
-				});
-				event.locals.settledPayments = outcome.settled;
-			} catch {
-				// Verification is best-effort here; failures leave the order pending
-				// for the next load, the manual check, or the scheduled sweep.
-			}
+			waitUntil(
+				reconcileUserOrders(db, user.id, { minIntervalMs: 20_000, limit: 1 }).catch(() => {
+					// Best-effort; failures leave the order pending for the next check.
+				})
+			);
 		}
 	} else {
 		event.locals.user = null;

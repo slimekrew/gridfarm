@@ -98,16 +98,15 @@ export async function getOrderRow(db: DB, id: string): Promise<PaymentOrderRow |
 	return first<PaymentOrderRow>(db, 'SELECT * FROM payment_orders WHERE id = ?', id);
 }
 
-/** Pending/expiring orders shown on the farm page with a resume-payment link. */
+/** Live pending orders shown on the farm page with a resume-payment link. */
 export async function listVisibleOrders(db: DB, userId: string): Promise<PaymentOrderView[]> {
 	const rows = await all<PaymentOrderRow>(
 		db,
 		`SELECT * FROM payment_orders
-		 WHERE user_id = ? AND purpose = 'farm'
-		   AND (status = 'PENDING' OR (status = 'EXPIRED' AND expires_at > ?))
+		 WHERE user_id = ? AND purpose = 'farm' AND status = 'PENDING' AND expires_at > ?
 		 ORDER BY created_at DESC LIMIT 8`,
 		userId,
-		Date.now() - 2 * 60 * 60 * 1000
+		Date.now()
 	);
 	return rows.map(toView);
 }

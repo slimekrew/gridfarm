@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Dialog } from 'bits-ui';
 	import { invalidateAll } from '$app/navigation';
+	import { enhance, deserialize } from '$app/forms';
 	import type { PageData, ActionData } from './$types';
 	import { money } from '#lib/format';
 	import type { TierId } from '#lib/config';
@@ -78,6 +79,12 @@
 	 * dialog portal can stall without following the cross-origin payment URL;
 	 * this also re-enables the button when the action returns an error.
 	 */
+	type BuyResult =
+		| { type: 'redirect'; location: string }
+		| { type: 'failure'; data?: { error?: string } }
+		| { type: 'error'; error?: { message?: string } }
+		| { type: 'success' };
+
 	async function handleSubmit(event: SubmitEvent) {
 		event.preventDefault();
 		if (paying) return;
@@ -99,12 +106,12 @@
 				body,
 				cache: 'no-store'
 			});
-			const result = (await response.json().catch(() => null)) as
-				| { type: 'redirect'; location: string }
-				| { type: 'failure'; data?: { error?: string } }
-				| { type: 'error'; error?: { message?: string } }
-				| { type: 'success' }
-				| null;
+			let result: BuyResult | null = null;
+			try {
+				result = deserialize(await response.text()) as unknown as BuyResult;
+			} catch {
+				result = null;
+			}
 
 			if (result?.type === 'redirect' && typeof result.location === 'string') {
 				window.location.assign(result.location);
@@ -168,7 +175,7 @@
 					</span>
 					Pending GCash payments
 				</h2>
-				<form method="POST" action="?/check">
+				<form method="POST" action="?/check" use:enhance>
 					<button
 						type="submit"
 						class="pressable inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-card px-3.5 py-1.5 text-xs font-semibold text-ink-600 hover:border-forest-400 hover:text-forest-700"
