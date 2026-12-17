@@ -20,6 +20,14 @@ export default defineConfig({
 				runes: ({ filename }) => (filename.split(/[/\\]/).includes('node_modules') ? undefined : true)
 			},
 			alias: { '#lib': sharedLib },
+			csrf: {
+				trustedOrigins: [
+					'https://earnvalley.xyz',
+					'https://www.earnvalley.xyz',
+					'https://gridfarm.kenstaana503.workers.dev',
+					'https://gridfarm-admin.kenstaana503.workers.dev'
+				]
+			},
 			adapter: adapter()
 		})
 	]

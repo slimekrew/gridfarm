@@ -92,6 +92,31 @@
 								</span>
 							</div>
 							<p class="mt-1 whitespace-pre-line text-xs leading-relaxed text-ink-600">{item.body}</p>
+							<div class="mt-2.5 flex flex-wrap items-center gap-2 border-t border-dashed border-line-strong pt-2.5">
+								<span
+									class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold {item.seenCount > 0
+										? 'bg-forest-100 text-forest-700'
+										: 'bg-line text-ink-500'}"
+								>
+									<Icon name="check-circle" size={11} />
+									Seen by {item.seenCount}/{item.totalUsers}
+								</span>
+								{#if item.seenBy.length > 0}
+									<details class="group w-full">
+										<summary class="cursor-pointer list-none text-[11px] font-semibold text-forest-700 hover:text-forest-600">
+											Show who has seen it
+										</summary>
+										<ul class="mt-2 space-y-1">
+											{#each item.seenBy as reader (reader.email)}
+												<li class="flex items-center justify-between gap-2 rounded-lg bg-card px-2.5 py-1.5 text-[11px]">
+													<span class="truncate text-ink-700">{reader.email}</span>
+													<span class="shrink-0 text-ink-400">{shortDateTime(reader.readAt)}</span>
+												</li>
+											{/each}
+										</ul>
+									</details>
+								{/if}
+							</div>
 						</li>
 					{/each}
 				</ul>

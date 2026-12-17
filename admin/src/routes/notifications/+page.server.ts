@@ -1,13 +1,13 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { listRecentNotifications, sendNotification } from '#lib/server/notifications';
+import { listNotificationsForAdmin, sendNotification } from '#lib/server/notifications';
 import { db as getDb } from '#lib/server/bindings';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	if (!locals.user) redirect(303, '/login');
 	if (!locals.user.isAdmin) error(403, 'Admins only');
 	const db = getDb();
-	return { recent: await listRecentNotifications(db, 25) };
+	return { recent: await listNotificationsForAdmin(db, 25) };
 };
 
 export const actions: Actions = {

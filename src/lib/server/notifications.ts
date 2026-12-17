@@ -110,3 +110,39 @@ export async function listRecentNotifications(db: DB, limit = 20): Promise<Notif
 		read: true
 	}));
 }
+
+export interface AdminNotificationItem extends NotificationItem {
+	seenCount: number;
+	totalUsers: number;
+	seenBy: Array<{ email: string; readAt: number }>;
+}
+
+/** Recent broadcasts with per-notification read receipts for the admin desk. */
+export async function listNotificationsForAdmin(
+	db: DB,
+	limit = 25
+): Promise<AdminNotificationItem[]> {
+	const recent = await listRecentNotifications(db, limit);
+	if (recent.length === 0) return [];
+	const [users, receipts] = await Promise.all([
+		first<{ total: number }>(db, 'SELECT COUNT(*) AS total FROM users'),
+		all<{ notification_id: string; email: string; read_at: number }>(
+			db,
+			`SELECT r.notification_id, u.email, r.read_at
+			 FROM notification_reads r
+			 JOIN users u ON u.id = r.user_id
+			 ORDER BY r.read_at DESC`
+		)
+	]);
+	const totalUsers = Number(users?.total ?? 0);
+	const byNotification = new Map<string, Array<{ email: string; readAt: number }>>();
+	for (const row of receipts) {
+		const list = byNotification.get(row.notification_id) ?? [];
+		list.push({ email: row.email, readAt: row.read_at });
+		byNotification.set(row.notification_id, list);
+	}
+	return recent.map((item) => {
+		const seenBy = byNotification.get(item.id) ?? [];
+		return { ...item, seenCount: seenBy.length, totalUsers, seenBy };
+	});
+}
