@@ -116,10 +116,15 @@ export type CreateOrderResult =
 	| { ok: true; order: PaymentOrderView; reused: boolean }
 	| { ok: false; error: string };
 
+export const PENDING_PAYMENT_ERROR =
+	'You already have a pending payment. Complete it in Pending GCash payments or wait 15 minutes for it to expire.';
+
 /**
- * Creates (or resumes) a GKAS Pay-In order for one farm tier.
- * A PENDING order for the same tier is reused so retries don't duplicate
- * checkouts; the gateway also receives Idempotency-Key = local order id.
+ * Creates a GKAS Pay-In order for one farm tier.
+ * Only one unexpired PENDING farm order is allowed per account across all
+ * tiers; a second attempt is refused with PENDING_PAYMENT_ERROR until the
+ * first one is paid, cancelled, failed, or expires. The guard is enforced
+ * inside the INSERT so two concurrent requests cannot both create an order.
  */
 export async function createFarmOrder(db: DB, userId: string, tierId: string): Promise<CreateOrderResult> {
 	const tier = TIER_BY_ID[tierId as TierId];
@@ -137,36 +142,43 @@ export async function createFarmOrder(db: DB, userId: string, tierId: string): P
 		return { ok: false, error: `All ${tier.slots} ${tier.name} slots are full.` };
 	}
 
-	const existing = await first<PaymentOrderRow>(
+	const now = Date.now();
+	const pending = await first<{ id: string }>(
 		db,
-		`SELECT * FROM payment_orders
-		 WHERE user_id = ? AND purpose = 'farm' AND tier = ? AND status = 'PENDING'
-		   AND expires_at > ? AND payment_url IS NOT NULL
+		`SELECT id FROM payment_orders
+		 WHERE user_id = ? AND purpose = 'farm' AND status = 'PENDING' AND expires_at > ?
 		 ORDER BY created_at DESC LIMIT 1`,
 		userId,
-		tier.id,
-		Date.now()
+		now
 	);
-	if (existing) {
-		return { ok: true, order: toView(existing), reused: true };
+	if (pending) {
+		return { ok: false, error: PENDING_PAYMENT_ERROR };
 	}
 
-	const now = Date.now();
 	const orderId = newId('pay');
 	const expiresAt = now + ORDER_TTL_MS;
 
-	await run(
+	const inserted = await guardedUpdate(
 		db,
 		`INSERT INTO payment_orders (id, user_id, purpose, tier, amount, status, channel, created_at, expires_at, updated_at)
-		 VALUES (?, ?, 'farm', ?, ?, 'PENDING', 'GCASH', ?, ?, ?)`,
+		 SELECT ?, ?, 'farm', ?, ?, 'PENDING', 'GCASH', ?, ?, ?
+		 WHERE NOT EXISTS (
+			SELECT 1 FROM payment_orders
+			WHERE user_id = ? AND purpose = 'farm' AND status = 'PENDING' AND expires_at > ?
+		 )`,
 		orderId,
 		userId,
 		tier.id,
 		tier.price,
 		now,
 		expiresAt,
+		now,
+		userId,
 		now
 	);
+	if (!inserted) {
+		return { ok: false, error: PENDING_PAYMENT_ERROR };
+	}
 
 	const created = await createPayIn({
 		amount: tier.price,

@@ -113,6 +113,7 @@
 			paying = false;
 			if (result?.type === 'failure') {
 				toast('error', result.data?.error ?? 'Could not start the checkout. Try again.');
+				await invalidateAll();
 			} else if (result?.type === 'error') {
 				toast('error', result.error?.message ?? 'Could not start the checkout. Try again.');
 			} else {
@@ -126,6 +127,16 @@
 
 	$effect(() => {
 		if (!open) paying = false;
+	});
+
+	/** Returning from GKAS via the back button can restore the page from bfcache
+	 *  with `paying` still true from the first click; reset it so Pay works again. */
+	$effect(() => {
+		const onPageShow = () => {
+			paying = false;
+		};
+		window.addEventListener('pageshow', onPageShow);
+		return () => window.removeEventListener('pageshow', onPageShow);
 	});
 
 	const pendingTier = (id: string | null) => data.tiers.find((t) => t.id === id) ?? null;

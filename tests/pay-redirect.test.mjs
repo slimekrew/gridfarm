@@ -26,6 +26,7 @@ function freePort() {
 
 /** Fake GKAS egress relay returning a known payment URL for /pay/order. */
 function startRelay(port) {
+	let counter = 0;
 	const server = http.createServer((req, res) => {
 		const url = new URL(req.url, 'http://127.0.0.1');
 		const send = (body) => {
@@ -33,11 +34,12 @@ function startRelay(port) {
 			res.end(JSON.stringify(body));
 		};
 		if (req.method === 'POST' && url.pathname === '/pay/order') {
+			const orderNo = `PAYIN_INT_${++counter}`;
 			send({
 				success: true,
 				data: {
-					orderNo: 'PAYIN_INT_1',
-					paymentUrl: 'https://pay.example/checkout/PAYIN_INT_1',
+					orderNo,
+					paymentUrl: `https://pay.example/checkout/${orderNo}`,
 					status: 'PENDING'
 				}
 			});
@@ -98,11 +100,15 @@ test(
 				persist,
 				'--command',
 				`INSERT INTO users (id,email,phone,password_hash,salt,is_admin,created_at,active_days,referral_code)
-				 VALUES ('usr_int','int@test.local','unset:usr_int','x','x',0,1,1,'EVINT001');
+				 VALUES ('usr_int','int@test.local','unset:usr_int','x','x',0,1,1,'EVINT001'),
+				        ('usr_int2','int2@test.local','unset:usr_int2','x','x',0,1,1,'EVINT002'),
+				        ('usr_int3','int3@test.local','unset:usr_int3','x','x',0,1,1,'EVINT003');
 				 INSERT INTO accounts (user_id,available,pending,held,upgrade_credit,earned)
-				 VALUES ('usr_int',0,0,0,0,0);
+				 VALUES ('usr_int',0,0,0,0,0),('usr_int2',0,0,0,0,0),('usr_int3',0,0,0,0,0);
 				 INSERT INTO sessions (id,user_id,created_at,expires_at)
-				 VALUES ('sessint1','usr_int',1,9999999999999);`
+				 VALUES ('sessint1','usr_int',1,9999999999999),
+				        ('sessint2','usr_int2',1,9999999999999),
+				        ('sessint3','usr_int3',1,9999999999999);`
 			]);
 
 			child = spawn(
@@ -139,6 +145,7 @@ test(
 
 			const base = `http://127.0.0.1:${appPort}`;
 			const expected = 'https://pay.example/checkout/PAYIN_INT_1';
+			const expectedSecond = 'https://pay.example/checkout/PAYIN_INT_2';
 
 			// 1. Native form POST (the no-JS fallback): SvelteKit must answer 303 -> GKAS URL.
 			const native = await fetch(`${base}/farm?/buy`, {
@@ -162,7 +169,7 @@ test(
 				method: 'POST',
 				headers: {
 					origin: base,
-					cookie: 'gf_session=sessint1',
+					cookie: 'gf_session=sessint2',
 					'content-type': 'application/x-www-form-urlencoded',
 					accept: 'application/json',
 					'x-sveltekit-action': 'true',
@@ -170,17 +177,18 @@ test(
 				},
 				body: 'tier=t1'
 			});
-			assert.equal(jsonAction.status, 200);
-			const payload = await jsonAction.json();
+			const jsonBody = await jsonAction.text();
+			assert.equal(jsonAction.status, 200, `${jsonBody}\n${logs.slice(-3000)}`);
+			const payload = JSON.parse(jsonBody);
 			assert.equal(payload.type, 'redirect');
-			assert.equal(payload.location, expected);
+			assert.equal(payload.location, expectedSecond);
 
 			// 3. Unknown tier returns a failure payload (so the dialog re-enables the button).
 			const failure = await fetch(`${base}/farm?/buy`, {
 				method: 'POST',
 				headers: {
 					origin: base,
-					cookie: 'gf_session=sessint1',
+					cookie: 'gf_session=sessint3',
 					'content-type': 'application/x-www-form-urlencoded',
 					accept: 'application/json',
 					'x-sveltekit-action': 'true',
@@ -190,6 +198,24 @@ test(
 			});
 			const failurePayload = await failure.json();
 			assert.equal(failurePayload.type, 'failure');
+
+			// 4. A second purchase attempt while the first order is still pending is blocked
+			//    with a failure payload (the dialog shows the error as a toast).
+			const blocked = await fetch(`${base}/farm?/buy`, {
+				method: 'POST',
+				headers: {
+					origin: base,
+					cookie: 'gf_session=sessint1',
+					'content-type': 'application/x-www-form-urlencoded',
+					accept: 'application/json',
+					'x-sveltekit-action': 'true',
+					'user-agent': BROWSER_UA
+				},
+				body: 'tier=t1'
+			});
+			const blockedPayload = await blocked.json();
+			assert.equal(blockedPayload.type, 'failure');
+			assert.match(JSON.stringify(blockedPayload.data), /pending payment/i);
 		} finally {
 			if (child?.pid) {
 				try {

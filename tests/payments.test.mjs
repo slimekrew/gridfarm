@@ -418,6 +418,41 @@ test('invalid webhook signatures are rejected without writing payment_events', a
 	assert.equal(after.n, before.n, 'unverified webhook must not write a payment_events row');
 });
 
+test('blocks a second purchase while a pending payment is unexpired; allows it after expiry', async () => {
+	await seedUser('usr_g', 0);
+	const firstOrder = await call('createFarmOrder', 'usr_g', 't1');
+	assert.equal(firstOrder.ok, true);
+	assert.match(firstOrder.order.paymentUrl, /pay\.example/);
+
+	const sameTier = await call('createFarmOrder', 'usr_g', 't1');
+	assert.equal(sameTier.ok, false);
+	assert.match(sameTier.error, /pending payment/i);
+	const otherTier = await call('createFarmOrder', 'usr_g', 't2');
+	assert.equal(otherTier.ok, false);
+	assert.match(otherTier.error, /pending payment/i);
+	const pendingCount = await first(
+		`SELECT COUNT(*) AS n FROM payment_orders WHERE user_id = 'usr_g' AND status = 'PENDING'`
+	);
+	assert.equal(pendingCount.n, 1);
+
+	// Concurrent attempts are serialized by the guarded INSERT: exactly one wins.
+	await seedUser('usr_h', 0);
+	const [a, b] = await Promise.all([
+		call('createFarmOrder', 'usr_h', 't1'),
+		call('createFarmOrder', 'usr_h', 't2')
+	]);
+	assert.equal([a, b].filter((r) => r.ok).length, 1);
+	assert.equal([a, b].filter((r) => !r.ok && /pending payment/i.test(r.error)).length, 1);
+
+	// Once the pending order expires, a new checkout is allowed.
+	await sql(
+		`UPDATE payment_orders SET expires_at = ? WHERE user_id = 'usr_g' AND status = 'PENDING'`,
+		Date.now() - 1000
+	);
+	const afterExpiry = await call('createFarmOrder', 'usr_g', 't1');
+	assert.equal(afterExpiry.ok, true);
+});
+
 test('crediting a filled slot is idempotent across repeated settlements', async () => {
 	await seedUser('usr_f', 0);
 	for (const i of [1, 2, 3]) await seedFarm(`frm_f${i}`, 'usr_f');

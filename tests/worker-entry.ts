@@ -24,6 +24,8 @@ async function dispatch(op: string, args: unknown[]): Promise<unknown> {
 			return payments.handleGkasWebhook(db, args[0] as string, args[1] as Record<string, string>);
 		case 'sendWithdrawalViaGkas':
 			return payments.sendWithdrawalViaGkas(db, args[0] as string);
+		case 'createFarmOrder':
+			return payments.createFarmOrder(db, args[0] as string, args[1] as string);
 		case 'requestWithdrawal':
 			return engine.requestWithdrawal(
 				db,
