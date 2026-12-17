@@ -81,11 +81,11 @@
 		<div
 			role="dialog"
 			aria-label="Notifications"
-			class="enter-pop absolute right-0 top-full z-50 mt-2.5 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-white/60 bg-white/65 shadow-[0_24px_60px_-20px_rgba(4,38,28,0.55)] backdrop-blur-2xl backdrop-saturate-150"
+			class="enter-pop fixed inset-x-3 top-[3.65rem] z-50 overflow-hidden rounded-2xl border border-white/15 bg-forest-800/70 shadow-[0_18px_40px_-18px_rgba(4,38,28,0.75)] backdrop-blur-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2.5 sm:w-[22rem]"
 		>
-			<div class="flex items-center justify-between border-b border-white/60 bg-white/40 px-4 py-3">
-				<h2 class="flex items-center gap-2 text-sm font-bold text-ink-900">
-					<span class="grid h-7 w-7 place-items-center rounded-lg bg-forest-100 text-forest-700">
+			<div class="flex items-center justify-between border-b border-white/10 bg-white/5 px-4 py-3">
+				<h2 class="flex items-center gap-2 text-sm font-bold text-white">
+					<span class="grid h-7 w-7 place-items-center rounded-lg bg-white/10 text-lime-400">
 						<Icon name="bell" size={14} stroke={2} />
 					</span>
 					Notifications
@@ -94,7 +94,7 @@
 					type="button"
 					onclick={() => (open = false)}
 					aria-label="Close notifications"
-					class="pressable grid h-7 w-7 place-items-center rounded-full text-ink-400 hover:bg-white/70 hover:text-ink-900"
+					class="pressable grid h-7 w-7 place-items-center rounded-full text-white/60 hover:bg-white/10 hover:text-white"
 				>
 					<Icon name="x" size={14} />
 				</button>
@@ -103,24 +103,24 @@
 			<div class="max-h-[min(26rem,60vh)] overflow-y-auto p-2">
 				{#if seen.length === 0}
 					<div class="flex flex-col items-center gap-2 px-4 py-8 text-center">
-						<span class="grid h-10 w-10 place-items-center rounded-xl bg-white/70 text-ink-300">
+						<span class="grid h-10 w-10 place-items-center rounded-xl bg-white/10 text-white/50">
 							<Icon name="bell" size={18} />
 						</span>
-						<p class="text-sm font-semibold text-ink-700">You're all caught up</p>
-						<p class="text-xs text-ink-400">New announcements from EarnValley will appear here.</p>
+						<p class="text-sm font-semibold text-white">You're all caught up</p>
+						<p class="text-xs text-white/55">New announcements from EarnValley will appear here.</p>
 					</div>
 				{:else}
 					<ul class="space-y-1.5">
 						{#each seen as item (item.id)}
-							<li class="rounded-xl border border-white/50 bg-white/55 px-3.5 py-3 backdrop-blur-sm">
+							<li class="rounded-xl border border-white/10 bg-white/10 px-3.5 py-3 backdrop-blur-sm">
 								<div class="flex items-start justify-between gap-2">
-									<p class="text-sm font-bold leading-snug text-ink-900">{item.title}</p>
+									<p class="text-sm font-bold leading-snug text-white">{item.title}</p>
 									{#if !item.read}
-										<span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-coral-500" aria-label="Unread"></span>
+										<span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-lime-400" aria-label="Unread"></span>
 									{/if}
 								</div>
-								<p class="mt-1 whitespace-pre-line text-xs leading-relaxed text-ink-600">{item.body}</p>
-								<p class="mt-2 text-[10px] font-medium uppercase tracking-wide text-ink-400">
+								<p class="mt-1 whitespace-pre-line text-xs leading-relaxed text-white/75">{item.body}</p>
+								<p class="mt-2 text-[10px] font-medium uppercase tracking-wide text-white/45">
 									{shortDateTime(item.createdAt)}
 								</p>
 							</li>
