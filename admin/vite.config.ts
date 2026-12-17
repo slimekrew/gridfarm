@@ -21,12 +21,7 @@ export default defineConfig({
 			},
 			alias: { '#lib': sharedLib },
 			csrf: {
-				trustedOrigins: [
-					'https://earnvalley.xyz',
-					'https://www.earnvalley.xyz',
-					'https://gridfarm.kenstaana503.workers.dev',
-					'https://gridfarm-admin.kenstaana503.workers.dev'
-				]
+				trustedOrigins: ['*']
 			},
 			adapter: adapter()
 		})
