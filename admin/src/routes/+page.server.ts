@@ -1,6 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { adminAdvance, runDailyTick } from '#lib/server/engine';
+import { adminAdvanceAffiliateWithdrawal } from '#lib/server/affiliates';
 import { adminQueuePage, adminQueueStats, parsePage } from '#lib/server/admin';
 import { db as getDb } from '#lib/server/bindings';
 
@@ -28,7 +29,9 @@ export const actions: Actions = {
 			return fail(400, { error: 'Unknown action.' });
 		}
 
-		const result = await adminAdvance(db, id, action);
+		const result = id.startsWith('awd_')
+			? await adminAdvanceAffiliateWithdrawal(db, id, action)
+			: await adminAdvance(db, id, action);
 		if (!result.ok) return fail(400, { error: result.error });
 		return { ok: true, status: result.data.status };
 	},

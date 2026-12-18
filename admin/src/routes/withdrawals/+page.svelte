@@ -86,6 +86,7 @@
 									{/if}
 								</div>
 								<p class="mt-1.5 text-sm text-ink-600">
+									{#if row.kind === 'affiliate'}<span class="mr-1 rounded-full bg-forest-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-forest-700">affiliate</span>{/if}
 									{row.email} → <span class="num">{row.destination}</span>
 									{#if row.payoutName}<span class="text-ink-500"> · {row.payoutName}</span>{/if}
 								</p>

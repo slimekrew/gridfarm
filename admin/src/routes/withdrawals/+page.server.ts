@@ -2,6 +2,8 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { adminAdvance } from '#lib/server/engine';
 import { sendWithdrawalViaGkas } from '#lib/server/payments';
+import { sendAffiliateWithdrawalViaGkas } from '#lib/server/payouts';
+import { adminAdvanceAffiliateWithdrawal } from '#lib/server/affiliates';
 import { adminWithdrawalsPage, normaliseStatusFilter, parsePage, WITHDRAWAL_STATUS_FILTERS } from '#lib/server/admin';
 import { db as getDb } from '#lib/server/bindings';
 
@@ -25,7 +27,9 @@ export const actions: Actions = {
 		const action = String(form.get('action') ?? '') as 'approve' | 'send' | 'reject' | 'gkas';
 
 		if (action === 'gkas') {
-			const result = await sendWithdrawalViaGkas(db, id);
+			const result = id.startsWith('awd_')
+				? await sendAffiliateWithdrawalViaGkas(db, id)
+				: await sendWithdrawalViaGkas(db, id);
 			if (!result.ok) return fail(400, { error: result.error });
 			return { ok: true, status: result.status, providerOrderNo: result.providerOrderNo };
 		}
@@ -34,7 +38,9 @@ export const actions: Actions = {
 			return fail(400, { error: 'Unknown action.' });
 		}
 
-		const result = await adminAdvance(db, id, action as 'approve' | 'send' | 'reject');
+		const result = id.startsWith('awd_')
+			? await adminAdvanceAffiliateWithdrawal(db, id, action as 'approve' | 'send' | 'reject')
+			: await adminAdvance(db, id, action as 'approve' | 'send' | 'reject');
 		if (!result.ok) return fail(400, { error: result.error });
 		return { ok: true, status: result.data.status };
 	}

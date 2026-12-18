@@ -30,6 +30,7 @@ function pageCount(total: number, pageSize: number): number {
 
 export interface AdminQueueRow {
 	id: string;
+	kind: 'user' | 'affiliate';
 	userId: string;
 	email: string;
 	amount: number;
@@ -58,8 +59,11 @@ export async function adminQueueStats(db: DB): Promise<AdminQueueTotals> {
 		        COALESCE(SUM(amount), 0) AS gross,
 		        COALESCE(SUM(net), 0) AS net,
 		        COALESCE(SUM(CASE WHEN amount > ? THEN 1 ELSE 0 END), 0) AS review
-		 FROM withdrawals
-		 WHERE status IN ('REQUESTED', 'PROCESSING')`,
+		 FROM (
+		   SELECT amount, net FROM withdrawals WHERE status IN ('REQUESTED', 'PROCESSING')
+		   UNION ALL
+		   SELECT amount, net FROM affiliate_withdrawals WHERE status IN ('REQUESTED', 'PROCESSING')
+		 )`,
 		WITHDRAW.manualReviewAbove
 	);
 	return {
@@ -73,7 +77,8 @@ export async function adminQueueStats(db: DB): Promise<AdminQueueTotals> {
 export async function adminQueuePage(db: DB, page: number): Promise<PageResult<AdminQueueRow>> {
 	const totalRow = await first<{ n: number }>(
 		db,
-		`SELECT COUNT(*) AS n FROM withdrawals WHERE status IN ('REQUESTED', 'PROCESSING')`
+		`SELECT (SELECT COUNT(*) FROM withdrawals WHERE status IN ('REQUESTED', 'PROCESSING'))
+		      + (SELECT COUNT(*) FROM affiliate_withdrawals WHERE status IN ('REQUESTED', 'PROCESSING')) AS n`
 	);
 	const total = totalRow?.n ?? 0;
 	const pages = pageCount(total, ADMIN_PAGE_SIZE);
@@ -81,6 +86,7 @@ export async function adminQueuePage(db: DB, page: number): Promise<PageResult<A
 	const offset = (safePage - 1) * ADMIN_PAGE_SIZE;
 
 	const rows = await all<{
+		kind: 'user' | 'affiliate';
 		id: string;
 		user_id: string;
 		email: string;
@@ -95,12 +101,20 @@ export async function adminQueuePage(db: DB, page: number): Promise<PageResult<A
 		created_at: number;
 	}>(
 		db,
-		`SELECT w.id, w.user_id, u.email, w.amount, w.fee, w.net, w.status,
-		        w.destination, w.bank_code, COALESCE(w.payout_name, u.payout_name) AS payout_name,
-		        w.source, w.created_at
-		 FROM withdrawals w JOIN users u ON u.id = w.user_id
-		 WHERE w.status IN ('REQUESTED', 'PROCESSING')
-		 ORDER BY w.amount DESC, w.created_at ASC, w.id ASC
+		`SELECT * FROM (
+		   SELECT 'user' AS kind, w.id, w.user_id, u.email, w.amount, w.fee, w.net, w.status,
+		          w.destination, w.bank_code, COALESCE(w.payout_name, u.payout_name) AS payout_name,
+		          w.source, w.created_at
+		   FROM withdrawals w JOIN users u ON u.id = w.user_id
+		   WHERE w.status IN ('REQUESTED', 'PROCESSING')
+		   UNION ALL
+		   SELECT 'affiliate' AS kind, w.id, w.affiliate_id, a.username, w.amount, w.fee, w.net, w.status,
+		          w.destination, w.bank_code, w.payout_name,
+		          'earned' AS source, w.created_at
+		   FROM affiliate_withdrawals w JOIN affiliates a ON a.id = w.affiliate_id
+		   WHERE w.status IN ('REQUESTED', 'PROCESSING')
+		 ) q
+		 ORDER BY q.amount DESC, q.created_at ASC, q.id ASC
 		 LIMIT ? OFFSET ?`,
 		ADMIN_PAGE_SIZE,
 		offset
@@ -109,6 +123,7 @@ export async function adminQueuePage(db: DB, page: number): Promise<PageResult<A
 	return {
 		rows: rows.map((r) => ({
 			id: r.id,
+			kind: r.kind,
 			userId: r.user_id,
 			email: r.email,
 			amount: r.amount,
@@ -141,6 +156,7 @@ export function normaliseStatusFilter(value: string | null): WithdrawalStatusFil
 
 export interface AdminWithdrawalRow {
 	id: string;
+	kind: 'user' | 'affiliate';
 	userId: string;
 	email: string;
 	amount: number;
@@ -164,18 +180,24 @@ export async function adminWithdrawalsPage(
 	page: number,
 	status: WithdrawalStatusFilter = 'ALL'
 ): Promise<PageResult<AdminWithdrawalRow>> {
-	const where = status === 'ALL' ? '' : 'WHERE w.status = ?';
-	const params = status === 'ALL' ? [] : [status];
+	const filtered = status !== 'ALL';
+	const normalWhere = filtered ? 'WHERE w.status = ?' : '';
+	const affiliateWhere = filtered ? 'WHERE w.status = ?' : '';
+	const countParams = filtered ? [status, status] : [];
 
-	const totalRow = status === 'ALL'
-		? await first<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM withdrawals')
-		: await first<{ n: number }>(db, `SELECT COUNT(*) AS n FROM withdrawals w ${where}`, ...params);
+	const totalRow = await first<{ n: number }>(
+		db,
+		`SELECT (SELECT COUNT(*) FROM withdrawals w ${normalWhere})
+		      + (SELECT COUNT(*) FROM affiliate_withdrawals w ${affiliateWhere}) AS n`,
+		...countParams
+	);
 	const total = totalRow?.n ?? 0;
 	const pages = pageCount(total, ADMIN_PAGE_SIZE);
 	const safePage = Math.min(Math.max(1, page), pages);
 	const offset = (safePage - 1) * ADMIN_PAGE_SIZE;
 
 	const rows = await all<{
+		kind: 'user' | 'affiliate';
 		id: string;
 		user_id: string;
 		email: string;
@@ -193,15 +215,22 @@ export async function adminWithdrawalsPage(
 		updated_at: number;
 	}>(
 		db,
-		`SELECT w.id, w.user_id, u.email, w.amount, w.fee, w.net, w.status,
-		        w.destination, w.bank_code, COALESCE(w.payout_name, u.payout_name) AS payout_name,
-		        w.provider_order_no, w.payout_error,
-		        w.source, w.created_at, w.updated_at
-		 FROM withdrawals w JOIN users u ON u.id = w.user_id
-		 ${where}
-		 ORDER BY w.created_at ASC, w.id ASC
+		`SELECT * FROM (
+		   SELECT 'user' AS kind, w.id, w.user_id, u.email, w.amount, w.fee, w.net, w.status,
+		          w.destination, w.bank_code, COALESCE(w.payout_name, u.payout_name) AS payout_name,
+		          w.provider_order_no, w.payout_error, w.source, w.created_at, w.updated_at
+		   FROM withdrawals w JOIN users u ON u.id = w.user_id
+		   ${normalWhere}
+		   UNION ALL
+		   SELECT 'affiliate' AS kind, w.id, w.affiliate_id, a.username, w.amount, w.fee, w.net, w.status,
+		          w.destination, w.bank_code, w.payout_name,
+		          w.provider_order_no, w.payout_error, 'earned' AS source, w.created_at, w.updated_at
+		   FROM affiliate_withdrawals w JOIN affiliates a ON a.id = w.affiliate_id
+		   ${affiliateWhere}
+		 ) q
+		 ORDER BY q.created_at ASC, q.id ASC
 		 LIMIT ? OFFSET ?`,
-		...params,
+		...countParams,
 		ADMIN_PAGE_SIZE,
 		offset
 	);
@@ -209,6 +238,7 @@ export async function adminWithdrawalsPage(
 	return {
 		rows: rows.map((r) => ({
 			id: r.id,
+			kind: r.kind,
 			userId: r.user_id,
 			email: r.email,
 			amount: r.amount,
