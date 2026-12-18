@@ -4,6 +4,7 @@ import { getAccount } from '#lib/server/auth';
 import { listNotifications } from '#lib/server/notifications';
 import { accrueFarms } from '#lib/server/engine';
 import { db as getDb } from '#lib/server/bindings';
+import { redactPhone } from '#lib/format';
 
 export const load: LayoutServerLoad = async ({ locals }) => {
 	if (!locals.user) redirect(303, '/login');
@@ -20,5 +21,10 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 	const account =
 		accrual.credited > 0 ? await getAccount(db, locals.user.id) : initialAccount;
 
-	return { user: locals.user, account, notifications, settledPayments: locals.settledPayments ?? [] };
+	const user = {
+		...locals.user,
+		phone: redactPhone(locals.user.phone),
+		gcash: locals.user.gcash ? redactPhone(locals.user.gcash) : null
+	};
+	return { user, account, notifications, settledPayments: locals.settledPayments ?? [] };
 };
