@@ -32,6 +32,7 @@ import {
 	type TierId
 } from '#lib/config';
 import type { BankCode } from '#lib/banks';
+import { creditAffiliateSale } from './affiliates';
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -273,6 +274,7 @@ export async function grantFarmPaid(
 	}
 
 	const referralPaid = await payReferral(db, userId, tier.id, tier.price, now);
+	await creditAffiliateSale(db, userId, tier.id, tier.price, farmId, paymentOrderId, now);
 	await recordLedger(
 		db,
 		userId,

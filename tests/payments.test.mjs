@@ -236,6 +236,12 @@ test.beforeEach(async () => {
 		'payment_events',
 		'accounts',
 		'payout_accounts',
+		'affiliate_withdrawals',
+		'affiliate_payout_accounts',
+		'affiliate_sales',
+		'affiliate_sessions',
+		'affiliate_accounts',
+		'affiliates',
 		'users',
 		'sessions',
 		'rate_limits'
@@ -592,4 +598,54 @@ test('crediting a filled slot is idempotent across repeated settlements', async 
 	await call('settle', order, { orderNo: 'PAYIN_pay_f', status: 'success', grossAmount: 200 });
 	const acct = await first('SELECT earned FROM accounts WHERE user_id = ?', 'usr_f');
 	assert.equal(acct.earned, 200);
+});
+
+
+test('affiliate sale credits 10% once and withdrawals hold, reject, and send cleanly', async () => {
+	const created = await call('createAffiliate', 'PromoJuan', 'password123', 'usr_admin');
+	assert.equal(created.ok, true);
+	assert.match(created.data.referralCode, /^AFF[A-Z0-9]{5}$/);
+	const affiliateId = created.data.id;
+
+	await seedUser('usr_buyer');
+	await sql('UPDATE users SET referred_by_affiliate = ? WHERE id = ?', affiliateId, 'usr_buyer');
+	const now = Date.parse('2026-12-18T04:00:00Z'); // 12:00 Asia/Manila
+
+	// Tier 2: ₱800 → ₱80; replaying the same payment order pays nothing extra.
+	assert.equal(await call('creditAffiliateSale', 'usr_buyer', 't2', 800, 'frm_aff1', 'pay_aff1', now), 80);
+	assert.equal(await call('creditAffiliateSale', 'usr_buyer', 't2', 800, 'frm_aff1', 'pay_aff1', now), 0);
+	// Tier 3: ₱3,000 → ₱300. Balance is now ₱380.
+	assert.equal(await call('creditAffiliateSale', 'usr_buyer', 't3', 3000, 'frm_aff2', 'pay_aff2', now), 300);
+
+	const acct = await first('SELECT earned, held, lifetime_earned, lifetime_withdrawn FROM affiliate_accounts WHERE affiliate_id = ?', affiliateId);
+	assert.deepEqual({ ...acct }, { earned: 380, held: 0, lifetime_earned: 380, lifetime_withdrawn: 0 });
+
+	const req1 = await call('requestAffiliateWithdrawal', affiliateId, 200, '09171234567', now, 'GCASH', 'Juan Promo');
+	assert.equal(req1.ok, true);
+	assert.equal(req1.data.fee, 5);
+	assert.equal(req1.data.net, 195);
+	const afterHold = await first('SELECT earned, held FROM affiliate_accounts WHERE affiliate_id = ?', affiliateId);
+	assert.equal(afterHold.earned, 180);
+	assert.equal(afterHold.held, 200);
+
+	const rejected = await call('adminAdvanceAffiliateWithdrawal', req1.data.id, 'reject');
+	assert.equal(rejected.ok, true);
+	const afterReject = await first('SELECT earned, held FROM affiliate_accounts WHERE affiliate_id = ?', affiliateId);
+	assert.equal(afterReject.earned, 380);
+	assert.equal(afterReject.held, 0);
+
+	const req2 = await call('requestAffiliateWithdrawal', affiliateId, 100, '09171234567', now, 'GCASH', 'Juan Promo');
+	assert.equal(req2.ok, true);
+	const sent = await call('adminAdvanceAffiliateWithdrawal', req2.data.id, 'send');
+	assert.equal(sent.ok, true);
+	const afterSend = await first('SELECT earned, held, lifetime_withdrawn FROM affiliate_accounts WHERE affiliate_id = ?', affiliateId);
+	assert.equal(afterSend.earned, 280);
+	assert.equal(afterSend.held, 0);
+	assert.equal(afterSend.lifetime_withdrawn, 98, '₱100 less 2.5% fee = ₱98 net');
+
+	const adminRows = await call('listAffiliatesForAdmin');
+	assert.equal(adminRows.length, 1);
+	assert.equal(adminRows[0].salesCount, 2);
+	assert.equal(adminRows[0].salesVolume, 3800);
+	assert.equal(adminRows[0].commissionEarned, 380);
 });

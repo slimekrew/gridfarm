@@ -116,12 +116,23 @@ export async function register(
 	if (existing) return { ok: false, error: genericError };
 
 	// An unknown code is ignored rather than blocking signup — the invite link is a
-	// convenience, not a gate.
+	// convenience, not a gate. Affiliate codes are checked first so an affiliate
+	// promoter gets the sale commission, not a regular user-referral payout.
 	let inviter: string | null = null;
+	let affiliateInviter: string | null = null;
 	const rawCode = (input.refCode ?? '').trim().toUpperCase();
 	if (rawCode) {
-		const found = await first<{ id: string }>(db, 'SELECT id FROM users WHERE referral_code = ?', rawCode);
-		inviter = found?.id ?? null;
+		const affiliate = await first<{ id: string }>(
+			db,
+			'SELECT id FROM affiliates WHERE referral_code = ?',
+			rawCode
+		);
+		if (affiliate) {
+			affiliateInviter = affiliate.id;
+		} else {
+			const found = await first<{ id: string }>(db, 'SELECT id FROM users WHERE referral_code = ?', rawCode);
+			inviter = found?.id ?? null;
+		}
 	}
 
 	const { hash, salt } = await hashPassword(input.password);
@@ -136,10 +147,10 @@ export async function register(
 		const statements = [
 			db
 				.prepare(
-					`INSERT INTO users (id, email, phone, password_hash, salt, device_id, is_admin, created_at, active_days, last_active_day, referral_code, referred_by)
-					 VALUES (?, ?, ?, ?, ?, ?, 0, ?, 1, ?, ?, ?)`
+					`INSERT INTO users (id, email, phone, password_hash, salt, device_id, is_admin, created_at, active_days, last_active_day, referral_code, referred_by, referred_by_affiliate)
+					 VALUES (?, ?, ?, ?, ?, ?, 0, ?, 1, ?, ?, ?, ?)`
 				)
-				.bind(userId, email, storedPhone, hash, salt, input.deviceId, now, today, code, inviter),
+				.bind(userId, email, storedPhone, hash, salt, input.deviceId, now, today, code, inviter, affiliateInviter),
 			// The welcome bonus is cash, not credit: it lands in `earned` and is
 			// withdrawable the moment the account can request a payout.
 			db

@@ -92,6 +92,13 @@ export const REFERRAL = {
 	codePrefix: 'EV'
 } as const;
 
+export const AFFILIATE = {
+	/** Same 10% tier-price commission, tracked on the affiliate's own ledger. */
+	rate: 0.1,
+	percentLabel: '10%',
+	codePrefix: 'AFF'
+} as const;
+
 export const SIGNUP_TIERS = TIERS.map((t) => t.id);
 
 export function feeFor(amount: number): number {
@@ -112,6 +119,10 @@ export function breakEvenDays(tier: Tier): number {
 
 export function commissionFor(tier: Tier): number {
 	return Math.floor(tier.price * REFERRAL.rate);
+}
+
+export function affiliateCommissionFor(tier: Tier): number {
+	return Math.floor(tier.price * AFFILIATE.rate);
 }
 
 export const APP_NAME = 'EarnValley';
