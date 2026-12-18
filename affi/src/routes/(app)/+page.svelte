@@ -155,23 +155,23 @@
 		</p>
 		<ul class="mt-4 space-y-2.5">
 			{#each data.ladder as tier (tier.id)}
-				<li class="flex items-center justify-between gap-3 rounded-xl border border-line bg-tray/50 px-3.5 py-3">
-					<span class="flex min-w-0 items-center gap-3">
+				<li class="rounded-xl border border-line bg-tray/50 px-3.5 py-3">
+					<div class="flex items-center gap-3">
 						<span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-card shadow-sm">
 							<PlotStages stage={stage[tier.id]} size={24} />
 						</span>
 						<span class="min-w-0">
 							<span class="block text-sm font-semibold text-ink-800">{tier.name}</span>
 							<span class="block text-xs text-ink-400">{tier.tagline}</span>
-							<span class="num mt-0.5 block text-xs text-ink-500">{money(tier.price)} one-time</span>
 						</span>
-					</span>
-					<span class="shrink-0 text-right">
+					</div>
+					<div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-2.5">
+						<span class="num text-xs text-ink-500">{money(tier.price)} one-time</span>
 						<span class="inline-flex items-center rounded-full bg-forest-700 px-3 py-1.5">
 							<span class="num text-sm font-bold text-lime-400">You earn {money(tier.commission)}</span>
 						</span>
-						<span class="mt-1 block text-[11px] text-ink-400">per invite, when they buy {tier.name}</span>
-					</span>
+					</div>
+					<p class="mt-1.5 text-[11px] text-ink-400">per invite, when they buy {tier.name}</p>
 				</li>
 			{/each}
 		</ul>
