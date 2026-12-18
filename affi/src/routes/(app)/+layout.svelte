@@ -20,7 +20,7 @@
 
 <div class="min-h-dvh pb-10">
 	<header class="sticky top-0 z-30 border-b border-line/80 bg-canvas/85 backdrop-blur-xl">
-		<div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-2.5">
+		<div class="relative mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:flex-nowrap">
 			<div class="flex items-center gap-2.5">
 				<Brand href="/" size="sm" />
 				<span class="hidden rounded-full border border-forest-200 bg-forest-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-forest-700 sm:inline">
@@ -28,7 +28,7 @@
 				</span>
 			</div>
 
-			<nav class="order-3 flex w-full items-center gap-1 overflow-x-auto rounded-full border border-line bg-card p-1 sm:order-none sm:w-auto" aria-label="Affiliate">
+			<nav class="order-3 flex w-full items-center justify-center gap-1 overflow-x-auto rounded-full border border-line bg-card p-1 sm:absolute sm:left-1/2 sm:order-none sm:w-auto sm:-translate-x-1/2" aria-label="Affiliate">
 				{#each nav as item}
 					{@const active = isActive(item.href)}
 					<a

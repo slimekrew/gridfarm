@@ -161,23 +161,15 @@
 						</span>
 						<span class="min-w-0">
 							<span class="block text-sm font-semibold text-ink-800">{tier.name}</span>
-							<span class="text-xs text-ink-400">{tier.tagline}</span>
+							<span class="block text-xs text-ink-400">{tier.tagline}</span>
 							<span class="num mt-0.5 block text-xs text-ink-500">
-								{money(tier.price)} one-time · earns {money(tier.daily)}/day for {tier.days} days
+								{money(tier.price)} • You earn {money(tier.commission)} per invite, if the invited user buys it
 							</span>
 						</span>
-					</span>
-					<span class="shrink-0 rounded-full bg-forest-100 px-3 py-1.5 text-right">
-						<span class="block text-[10px] font-semibold uppercase tracking-wider text-forest-600">You earn</span>
-						<span class="num text-sm font-bold text-forest-700">+{money(tier.commission)}</span>
 					</span>
 				</li>
 			{/each}
 		</ul>
-		<p class="mt-4 rounded-xl border border-dashed border-line-strong bg-tray/70 px-4 py-3 text-xs leading-relaxed text-ink-500">
-			Example: a friend buys Tier 2 Grower for {money(800)}. Your commission is {money(80)}. Five Tier 2
-			sales = {money(400)}. There is no cap on how many sales you can make.
-		</p>
 	</section>
 
 	<section class="enter panel overflow-hidden">
