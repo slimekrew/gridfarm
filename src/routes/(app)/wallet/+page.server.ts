@@ -2,6 +2,7 @@ import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { cancelWithdrawal, payoutHistory, recentLedger, requestWithdrawal, withdrawState } from '#lib/server/engine';
 import { WITHDRAW } from '#lib/config';
+import { redactPhone } from '#lib/format';
 import { db as getDb } from '#lib/server/bindings';
 import { BANK_BY_CODE, BANKS, isBankCode, normaliseBankNumber, type BankCode } from '#lib/banks';
 
@@ -37,7 +38,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 			.filter((r) => isBankCode(r.bank_code))
 			.map((r) => ({
 				bankCode: r.bank_code as BankCode,
-				accountNumber: r.account_number,
+				accountNumber: redactPhone(r.account_number),
 				accountName: r.account_name
 			})) satisfies PayoutAccount[],
 		banks: BANKS,
@@ -77,7 +78,17 @@ export const actions: Actions = {
 		}
 		const bankCode = bankRaw;
 		const bank = BANK_BY_CODE[bankCode];
-		const accountNumber = normaliseBankNumber(bankCode, rawNumber);
+		let accountNumber = normaliseBankNumber(bankCode, rawNumber);
+		if (!accountNumber && !rawNumber) {
+			const existing = await db
+				.prepare(
+					`SELECT account_number FROM payout_accounts
+					 WHERE user_id = ? AND bank_code = ?`
+				)
+				.bind(locals.user!.id, bankCode)
+				.first<{ account_number: string }>();
+			if (existing) accountNumber = existing.account_number;
+		}
 		if (!accountNumber) {
 			return fail(400, {
 				error:

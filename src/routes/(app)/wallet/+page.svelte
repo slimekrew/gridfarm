@@ -1,12 +1,13 @@
 <script lang="ts">
 	import type { PageData, ActionData } from './$types';
 	import type { PayoutAccount } from './+page.server';
-	import { money, shortDateTime, shortDate, redactPhone } from '#lib/format';
+	import { money, shortDateTime, redactPhone } from '#lib/format';
 	import { feeFor, netOf, WITHDRAW } from '#lib/config';
 	import { BANK_BY_CODE, bankByCode, type BankCode } from '#lib/banks';
 	import { toast } from '#lib/toast.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import EmptyArt from '#lib/components/EmptyArt.svelte';
+	import PayoutHistory from '#lib/components/PayoutHistory.svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -41,7 +42,7 @@
 		if (data.payoutLocked) return;
 		const existing = accountsByBank[code];
 		editing = code;
-		formNumber = existing?.accountNumber ?? '';
+		formNumber = '';
 		formName = existing?.accountName ?? '';
 	}
 
@@ -176,7 +177,7 @@
 						<span class="min-w-0">
 							<span class="block text-sm font-bold text-ink-800">{bank.label}</span>
 							{#if existing}
-								<span class="num block truncate text-xs font-medium text-forest-600">{existing.accountNumber}</span>
+								<span class="num block truncate text-xs font-medium text-forest-600">{redactPhone(existing.accountNumber)}</span>
 								<span class="block truncate text-[11px] text-ink-400">{existing.accountName}</span>
 							{:else}
 								<span class="block text-xs text-ink-400">Tap to connect</span>
@@ -230,11 +231,11 @@
 							type="tel"
 							inputmode="numeric"
 							autocomplete="tel"
-							required
+							required={!existing}
 							bind:value={formNumber}
 							readonly={data.payoutLocked}
 							class="w-full rounded-xl border border-line-strong bg-card px-4 py-3 text-base tracking-wide transition focus:border-forest-500 focus:ring-4 focus:ring-forest-500/15 read-only:opacity-60"
-							placeholder={bank.placeholder}
+							placeholder={existing ? `${existing.accountNumber} — leave blank to keep` : bank.placeholder}
 						/>
 					</label>
 					<label class="block">
@@ -259,7 +260,7 @@
 						Save account
 					</button>
 				</form>
-				<p class="mt-2 text-xs text-ink-400">{bank.hint}</p>
+				<p class="mt-2 text-xs text-ink-400">{existing ? `Saved number ${existing.accountNumber}. Leave the number blank to keep it. ${bank.hint}` : bank.hint}</p>
 
 				{#if existing}
 					<form
@@ -426,7 +427,7 @@
 									{/if}
 									<span class="min-w-0 flex-1">
 										<span class="block text-sm font-bold text-ink-800">{chosenMeta?.label ?? 'Choose account'}</span>
-										<span class="num block truncate text-xs text-ink-500">{chosenAccount?.accountNumber ?? ''}</span>
+										<span class="num block truncate text-xs text-ink-500">{redactPhone(chosenAccount?.accountNumber ?? '')}</span>
 									</span>
 									<span class="shrink-0 text-ink-400 transition {dropdownOpen ? 'rotate-180' : ''}">
 										<Icon name="chevron-right" size={16} />
@@ -455,7 +456,7 @@
 													</span>
 													<span class="min-w-0 flex-1">
 														<span class="block text-sm font-semibold text-ink-800">{bank.label}</span>
-														<span class="num block truncate text-xs text-ink-500">{acc?.accountNumber}</span>
+														<span class="num block truncate text-xs text-ink-500">{redactPhone(acc?.accountNumber ?? '')}</span>
 													</span>
 													{#if chosenBank === bank.code}
 														<span class="shrink-0 text-forest-600"><Icon name="check" size={14} /></span>
@@ -483,7 +484,7 @@
 							</div>
 							<div class="flex items-center justify-between gap-3">
 								<span class="text-ink-500">Account number</span>
-								<span class="num font-semibold text-ink-800">{chosenAccount.accountNumber}</span>
+								<span class="num font-semibold text-ink-800">{redactPhone(chosenAccount.accountNumber)}</span>
 							</div>
 							<div class="flex items-center justify-between gap-3">
 								<span class="text-ink-500">Account name</span>
@@ -569,53 +570,7 @@
 		</section>
 	</div>
 
-	<section class="enter panel overflow-hidden">
-		<div class="flex items-center justify-between border-b border-line px-4 py-3.5">
-			<h2 class="flex items-center gap-2 text-base">
-				<span class="grid h-7 w-7 place-items-center rounded-lg bg-tray text-ink-500">
-					<Icon name="inbox" size={15} />
-				</span>
-				Payouts
-			</h2>
-			<span class="num rounded-full bg-tray px-2.5 py-0.5 text-xs font-semibold text-ink-500">{data.history.length}</span>
-		</div>
-		{#if data.history.length === 0}
-			<div class="flex items-center gap-3 px-4 py-4">
-				<EmptyArt scene="payouts" size={48} class="shrink-0" />
-				<p class="text-sm text-ink-500">No payouts yet. Your first one lands after a day of farming.</p>
-			</div>
-		{:else}
-			<ul class="stagger divide-y divide-line">
-				{#each data.history as row}
-					{@const rowBank = bankByCode(row.bankCode)}
-					<li class="flex items-center justify-between gap-3 px-4 py-3.5">
-						<div class="min-w-0">
-							<p class="num flex items-center gap-1.5 text-sm font-medium">
-								{money(row.amount)}
-								<span class="text-ink-300">→</span>
-								{#if rowBank}
-									<span class="grid h-5 w-8 shrink-0 place-items-center overflow-hidden rounded p-0.5 {rowBank.tileClass}">
-										<img src={rowBank.icon} alt="{rowBank.label} logo" class="h-full w-full object-contain" />
-									</span>
-									<span class="shrink-0 text-ink-600">{rowBank.label}</span>
-								{/if}
-								<span class="truncate text-ink-600">{redactPhone(row.destination)}</span>
-							</p>
-							<p class="num text-xs text-ink-400">
-								{shortDate(row.createdAt)}
-							</p>
-						</div>
-						<div class="shrink-0 text-right">
-							<p class="text-sm font-semibold {statusTone[row.status] ?? 'text-ink-500'}">
-								{row.status.toLowerCase()}
-							</p>
-							<p class="num text-xs text-ink-400">net {money(row.net)}</p>
-						</div>
-					</li>
-				{/each}
-			</ul>
-		{/if}
-	</section>
+	<PayoutHistory history={data.history} emptyText="No payouts yet. Your first one lands after a day of farming." />
 
 	<section class="enter panel overflow-hidden">
 		<div class="border-b border-line px-4 py-3.5">

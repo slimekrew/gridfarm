@@ -21,7 +21,7 @@
 
 import type { DB } from './db';
 import { all, first, guardedUpdate, newId, recordLedger, run } from './db';
-import { dayKey, addDays, manilaDayBounds, manilaHour } from '#lib/format';
+import { dayKey, addDays, manilaDayBounds, manilaHour, redactPhone } from '#lib/format';
 import {
 	PAYOUT_INTERVAL_MS,
 	REFERRAL,
@@ -751,7 +751,7 @@ export interface PayoutHistoryRow {
 }
 
 export async function payoutHistory(db: DB, userId: string, limit = 20): Promise<PayoutHistoryRow[]> {
-	return all<PayoutHistoryRow>(
+	const rows = await all<PayoutHistoryRow>(
 		db,
 		`SELECT id, amount, net, status, destination, source, created_at AS createdAt,
 		        bank_code, payout_name
@@ -759,6 +759,7 @@ export async function payoutHistory(db: DB, userId: string, limit = 20): Promise
 		userId,
 		limit
 	);
+	return rows.map((row) => ({ ...row, destination: redactPhone(row.destination) }));
 }
 
 export interface LedgerRow {

@@ -1,5 +1,6 @@
 import type { LayoutServerLoad } from './$types';
 import { bindingsAvailable } from '#lib/server/bindings';
+import { redactPhone } from '#lib/format';
 
 /**
  * Root load stays deliberately thin. The authenticated shell loads the money
@@ -12,7 +13,7 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 			? {
 					id: locals.user.id,
 					email: locals.user.email,
-					phone: locals.user.phone,
+					phone: redactPhone(locals.user.phone),
 					isAdmin: locals.user.isAdmin,
 					activeDays: locals.user.activeDays
 				}

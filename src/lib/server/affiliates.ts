@@ -8,7 +8,7 @@
 import type { DB } from './db';
 import { all, first, guardedUpdate, newId, run } from './db';
 import { hashPassword, verifyPassword, randomToken } from './crypto';
-import { manilaDayBounds, manilaHour, redactEmail } from '#lib/format';
+import { manilaDayBounds, manilaHour, redactEmail, redactPhone } from '#lib/format';
 import { WITHDRAW, TIER_BY_ID, feeFor, netOf, type TierId } from '#lib/config';
 import { AFFILIATE, AFFILIATE_SESSION_COOKIE, type AffiliateAccountSnapshot, type AffiliateSaleView } from '#lib/affiliates';
 import type { BankCode } from '#lib/banks';
@@ -589,13 +589,14 @@ export async function affiliatePayoutHistory(
 	affiliateId: string,
 	limit = 20
 ): Promise<AffiliatePayoutHistoryRow[]> {
-	return all<AffiliatePayoutHistoryRow>(
+	const rows = await all<AffiliatePayoutHistoryRow>(
 		db,
 		`SELECT id, amount, net, status, destination, created_at AS createdAt, bank_code AS bankCode, payout_name AS payoutName
 		 FROM affiliate_withdrawals WHERE affiliate_id = ? ORDER BY created_at DESC LIMIT ?`,
 		affiliateId,
 		limit
 	);
+	return rows.map((row) => ({ ...row, destination: redactPhone(row.destination) }));
 }
 
 export interface AdminAffiliateSaleRow {
