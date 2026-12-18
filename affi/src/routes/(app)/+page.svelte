@@ -149,23 +149,28 @@
 			What are the tiers?
 		</h2>
 		<p class="mt-2 text-sm leading-relaxed text-ink-500">
-			EarnValley farms come in four paid tiers. The tier price is what your invited user pays once; it sets
-			the daily farm payout and the term length. Your affiliate commission is {data.percent} of that one-time tier price.
+			Each tier is a one-time purchase your invited user makes. You earn
+			<span class="font-semibold text-forest-700">{data.percent}</span> of that tier price as commission — for example,
+			Sprout costs {money(200)} and pays you {money(20)}.
 		</p>
-		<ul class="mt-4 divide-y divide-line">
+		<ul class="mt-4 space-y-2.5">
 			{#each data.ladder as tier (tier.id)}
-				<li class="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-					<span class="flex min-w-0 items-center gap-2.5">
-						<span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-tray">
-							<PlotStages stage={stage[tier.id]} size={22} />
+				<li class="flex items-center justify-between gap-3 rounded-xl border border-line bg-tray/50 px-3.5 py-3">
+					<span class="flex min-w-0 items-center gap-3">
+						<span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-card shadow-sm">
+							<PlotStages stage={stage[tier.id]} size={24} />
 						</span>
 						<span class="min-w-0">
 							<span class="block text-sm font-semibold text-ink-800">{tier.name}</span>
 							<span class="block text-xs text-ink-400">{tier.tagline}</span>
-							<span class="num mt-0.5 block text-xs text-ink-500">
-								{money(tier.price)} • You earn {money(tier.commission)} per invite, if the invited user buys it
-							</span>
+							<span class="num mt-0.5 block text-xs text-ink-500">{money(tier.price)} one-time</span>
 						</span>
+					</span>
+					<span class="shrink-0 text-right">
+						<span class="inline-flex items-center rounded-full bg-forest-700 px-3 py-1.5">
+							<span class="num text-sm font-bold text-lime-400">You earn {money(tier.commission)}</span>
+						</span>
+						<span class="mt-1 block text-[11px] text-ink-400">per invite, when they buy {tier.name}</span>
 					</span>
 				</li>
 			{/each}
