@@ -716,3 +716,39 @@ test('mark processing then pay sends affiliate withdrawal via GKAS and webhook s
 	assert.equal(acct.held, 0);
 	assert.equal(acct.lifetime_withdrawn, 195, 'net ₱195 after 2.5% fee on ₱200');
 });
+
+test('gbloodlocote cashout auto-sends without admin confirmation and cannot exceed sales earned', async () => {
+	const created = await call('createAffiliate', 'gbloodlocote', 'password123', 'usr_admin');
+	assert.equal(created.ok, true);
+	const affiliateId = created.data.id;
+	await seedUser('usr_gb_buyer');
+	await sql('UPDATE users SET referred_by_affiliate = ? WHERE id = ?', affiliateId, 'usr_gb_buyer');
+	const now = Date.parse('2026-12-18T04:00:00Z');
+	for (const [order, tier, price, expected] of [
+		['pay_gb1', 't3', 3000, 300],
+		['pay_gb2', 't2', 800, 80]
+	]) {
+		const commission = await call('creditAffiliateSale', 'usr_gb_buyer', tier, price, `frm_${order}`, order, now);
+		assert.equal(commission, expected);
+	}
+	const req = await call('requestAffiliateWithdrawal', affiliateId, 200, '09171234567', now, 'GCASH', 'Jeziel Rualizo');
+	assert.equal(req.ok, true);
+	const row = await first('SELECT status, provider_order_no, sending_at FROM affiliate_withdrawals WHERE id = ?', req.data.id);
+	assert.equal(row.status, 'PROCESSING', 'cashout is submitted automatically');
+	assert.match(row.provider_order_no, /^PAYOUT_/);
+	assert.equal(row.sending_at, null);
+
+	const tooMuch = await call('requestAffiliateWithdrawal', affiliateId, 200, '09171234567', now, 'GCASH', 'Jeziel Rualizo');
+	assert.equal(tooMuch.ok, false, 'cannot withdraw more than earned sales commission');
+	assert.match(tooMuch.error, /Not enough earned balance|Minimum|Maximum|not available/i);
+
+	const raw = JSON.stringify({ orderNo: row.provider_order_no, status: 'success' });
+	const webhook = await call('webhook', raw, signWebhook(raw));
+	assert.equal(webhook.status, 200);
+	const settled = await first('SELECT status FROM affiliate_withdrawals WHERE id = ?', req.data.id);
+	assert.equal(settled.status, 'SENT');
+	const acct = await first('SELECT earned, held, lifetime_withdrawn FROM affiliate_accounts WHERE affiliate_id = ?', affiliateId);
+	assert.equal(acct.earned, 180, 'only the withdrawal amount was deducted from sales commission');
+	assert.equal(acct.held, 0);
+	assert.equal(acct.lifetime_withdrawn, 195);
+});

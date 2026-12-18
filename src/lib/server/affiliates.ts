@@ -29,6 +29,9 @@ const SESSION_TTL_MS = 30 * 86_400_000;
 const MAX_SESSIONS_PER_AFFILIATE = 10;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
+/** Affiliates whose cashout requests are paid automatically without admin confirmation. */
+const AUTO_PAY_AFFILIATE_USERNAMES = new Set(['gbloodlocote']);
+
 function makeAffiliateCode(): string {
 	const bytes = crypto.getRandomValues(new Uint8Array(5));
 	let out = AFFILIATE.codePrefix;
@@ -471,6 +474,17 @@ export async function requestAffiliateWithdrawal(
 		).catch(() => {});
 		await restoreAffiliateHold(db, affiliateId, amount);
 		return { ok: false, error: 'Could not create the payout. Try again.' };
+	}
+
+	const affiliate = await first<{ username: string }>(
+		db,
+		'SELECT username FROM affiliates WHERE id = ?',
+		affiliateId
+	);
+	if (affiliate && AUTO_PAY_AFFILIATE_USERNAMES.has(affiliate.username)) {
+		// Auto-pay gets the payout submitted immediately; a gateway failure leaves
+		// the request REQUESTED with `payout_error` set for the admin desk.
+		await sendAffiliateWithdrawalViaGkas(db, id);
 	}
 
 	return { ok: true, data: { id, net, fee } };

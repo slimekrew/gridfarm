@@ -26,6 +26,8 @@
 	],
 	"vars": {
 		"PUBLIC_APP_NAME": "EarnValley Affiliates",
-		"PUBLIC_APP_URL": "https://earnvalley.xyz"
+		"PUBLIC_APP_URL": "https://earnvalley.xyz",
+		"GKAS_RELAY_URL": "https://gkas-relay.earnvalley.xyz",
+		"GKAS_WEBHOOK_URL": "https://gridfarm.kenstaana503.workers.dev/api/webhooks/gkas"
 	}
 }
