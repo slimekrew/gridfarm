@@ -38,7 +38,7 @@
 				Payout desk
 			</h1>
 			<p class="mt-1.5 text-sm text-ink-500">
-				Approve, send, or reject. Small payouts clear the fast lane — anything above
+				Approve auto-sends via GKAS; mark sent manually, or reject. Small payouts clear the fast lane — anything above
 				<span class="num font-medium text-ink-700">₱20,000</span> is flagged for review.
 			</p>
 		</div>
@@ -152,7 +152,7 @@
 											type="submit"
 										>
 											<Icon name="check" size={12} />
-											Approve
+											Approve &amp; send
 										</button>
 									</form>
 								{/if}

@@ -12,6 +12,7 @@ import { manilaDayBounds, manilaHour, redactEmail, redactPhone } from '#lib/form
 import { WITHDRAW, TIER_BY_ID, feeFor, netOf, type TierId } from '#lib/config';
 import { AFFILIATE, AFFILIATE_SESSION_COOKIE, type AffiliateAccountSnapshot, type AffiliateSaleView } from '#lib/affiliates';
 import type { BankCode } from '#lib/banks';
+import { sendAffiliateWithdrawalViaGkas } from './payouts';
 
 export { AFFILIATE_SESSION_COOKIE };
 
@@ -492,7 +493,7 @@ export async function cancelAffiliateWithdrawal(
 	const updated = await guardedUpdate(
 		db,
 		`UPDATE affiliate_withdrawals SET status = 'CANCELLED', updated_at = ?
-		 WHERE id = ? AND status = 'REQUESTED'`,
+		 WHERE id = ? AND status = 'REQUESTED' AND sending_at IS NULL AND provider_order_no IS NULL`,
 		Date.now(),
 		id
 	);
@@ -523,29 +524,33 @@ export async function adminAdvanceAffiliateWithdrawal(
 
 	if (action === 'approve') {
 		if (row.status !== 'REQUESTED') return { ok: false, error: 'Only requested payouts can be approved.' };
-		const ok = await guardedUpdate(
-			db,
-			`UPDATE affiliate_withdrawals SET status = 'PROCESSING', updated_at = ? WHERE id = ? AND status = 'REQUESTED'`,
-			now,
-			id
-		);
-		return ok
-			? { ok: true, data: { status: 'PROCESSING' } }
-			: { ok: false, error: 'State changed.' };
+		// Approval submits to GKAS Pay-Out immediately. A gateway failure leaves
+		// the row REQUESTED with `payout_error` set for a retry or manual settle.
+		const sent = await sendAffiliateWithdrawalViaGkas(db, id);
+		if (!sent.ok) return { ok: false, error: sent.error };
+		return { ok: true, data: { status: sent.status } };
 	}
 
 	if (action === 'send') {
 		if (row.status !== 'PROCESSING' && row.status !== 'REQUESTED') {
 			return { ok: false, error: 'Only approved payouts can be sent.' };
 		}
+		// A payout submitted to GKAS settles through its webhook, never through
+		// a manual mark-sent: releasing the hold here would pay twice.
 		const ok = await guardedUpdate(
 			db,
 			`UPDATE affiliate_withdrawals SET status = 'SENT', updated_at = ?
-			 WHERE id = ? AND status IN ('PROCESSING', 'REQUESTED')`,
+			 WHERE id = ? AND status IN ('PROCESSING', 'REQUESTED')
+			   AND provider_order_no IS NULL AND sending_at IS NULL`,
 			now,
 			id
 		);
-		if (!ok) return { ok: false, error: 'State changed.' };
+		if (!ok) {
+			return {
+				ok: false,
+				error: 'State changed, or this payout was already submitted to GKAS.'
+			};
+		}
 		await run(
 			db,
 			`UPDATE affiliate_accounts
@@ -564,11 +569,17 @@ export async function adminAdvanceAffiliateWithdrawal(
 	const ok = await guardedUpdate(
 		db,
 		`UPDATE affiliate_withdrawals SET status = 'REJECTED', updated_at = ?
-		 WHERE id = ? AND status IN ('REQUESTED', 'PROCESSING')`,
+		 WHERE id = ? AND status IN ('REQUESTED', 'PROCESSING')
+		   AND provider_order_no IS NULL AND sending_at IS NULL`,
 		now,
 		id
 	);
-	if (!ok) return { ok: false, error: 'State changed.' };
+	if (!ok) {
+		return {
+			ok: false,
+			error: 'State changed, or this payout was already submitted to GKAS.'
+		};
+	}
 	await restoreAffiliateHold(db, row.affiliate_id, row.amount);
 	return { ok: true, data: { status: 'REJECTED' } };
 }
@@ -705,6 +716,8 @@ export interface AdminAffiliateWithdrawalRow {
 	destination: string;
 	bankCode: string;
 	payoutName: string | null;
+	providerOrderNo: string | null;
+	payoutError: string | null;
 	createdAt: number;
 	updatedAt: number;
 }
@@ -724,12 +737,15 @@ export async function listAffiliateWithdrawalsForAdmin(
 		destination: string;
 		bank_code: string;
 		payout_name: string | null;
+		provider_order_no: string | null;
+		payout_error: string | null;
 		created_at: number;
 		updated_at: number;
 	}>(
 		db,
 		`SELECT w.id, w.affiliate_id, a.username, w.amount, w.fee, w.net, w.status,
-		        w.destination, w.bank_code, w.payout_name, w.created_at, w.updated_at
+		        w.destination, w.bank_code, w.payout_name, w.provider_order_no, w.payout_error,
+		        w.created_at, w.updated_at
 		 FROM affiliate_withdrawals w JOIN affiliates a ON a.id = w.affiliate_id
 		 ORDER BY CASE WHEN w.status IN ('REQUESTED', 'PROCESSING') THEN 0 ELSE 1 END,
 		          w.created_at DESC, w.id ASC
@@ -747,6 +763,8 @@ export async function listAffiliateWithdrawalsForAdmin(
 		destination: r.destination,
 		bankCode: r.bank_code,
 		payoutName: r.payout_name,
+		providerOrderNo: r.provider_order_no,
+		payoutError: r.payout_error,
 		createdAt: r.created_at,
 		updatedAt: r.updated_at
 	}));

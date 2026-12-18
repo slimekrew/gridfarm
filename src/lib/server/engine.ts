@@ -33,6 +33,7 @@ import {
 } from '#lib/config';
 import type { BankCode } from '#lib/banks';
 import { creditAffiliateSale } from './affiliates';
+import { sendWithdrawalViaGkas } from './payouts';
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -584,13 +585,12 @@ export async function adminAdvance(
 
 	if (action === 'approve') {
 		if (row.status !== 'REQUESTED') return { ok: false, error: 'Only requested payouts can be approved.' };
-		const ok = await guardedUpdate(
-			db,
-			`UPDATE withdrawals SET status = 'PROCESSING', updated_at = ? WHERE id = ? AND status = 'REQUESTED'`,
-			now,
-			id
-		);
-		return ok ? { ok: true, data: { status: 'PROCESSING' } } : { ok: false, error: 'State changed.' };
+		// Approval is the payout trigger: submit to GKAS Pay-Out immediately.
+		// A gateway failure leaves the row REQUESTED with `payout_error` set so
+		// the admin can retry or settle manually.
+		const sent = await sendWithdrawalViaGkas(db, id);
+		if (!sent.ok) return { ok: false, error: sent.error };
+		return { ok: true, data: { status: sent.status } };
 	}
 
 	if (action === 'send') {

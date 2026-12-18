@@ -649,3 +649,55 @@ test('affiliate sale credits 10% once and withdrawals hold, reject, and send cle
 	assert.equal(adminRows[0].salesVolume, 3800);
 	assert.equal(adminRows[0].commissionEarned, 380);
 });
+
+test('approve auto-sends normal withdrawal via GKAS and webhook settles it', async () => {
+	await seedUser('usr_auto', 500, 0);
+	await seedFarm('frm_auto', 'usr_auto');
+	const now = Date.parse('2026-12-17T04:00:00Z');
+	const req = await call('requestWithdrawal', 'usr_auto', 200, '09171234567', 'earned', now);
+	assert.equal(req.ok, true);
+	const approved = await call('adminAdvance', req.data.id, 'approve');
+	assert.equal(approved.ok, true);
+	assert.equal(approved.data.status, 'PROCESSING');
+	const row = await first('SELECT status, provider_order_no, sending_at FROM withdrawals WHERE id = ?', req.data.id);
+	assert.equal(row.status, 'PROCESSING');
+	assert.match(row.provider_order_no, /^PAYOUT_/);
+	assert.equal(row.sending_at, null);
+	const body = relayPayoutBodies.get(row.provider_order_no);
+	assert.equal(body.amount, 195);
+
+	const raw = JSON.stringify({ orderNo: row.provider_order_no, status: 'success' });
+	const webhook = await call('webhook', raw, signWebhook(raw));
+	assert.equal(webhook.status, 200);
+	const settled = await first('SELECT status FROM withdrawals WHERE id = ?', req.data.id);
+	assert.equal(settled.status, 'SENT');
+	const acct = await first('SELECT earned, held, lifetime_withdrawn FROM accounts WHERE user_id = ?', 'usr_auto');
+	assert.equal(acct.held, 0);
+	assert.equal(acct.lifetime_withdrawn, 195);
+});
+
+test('approve auto-sends affiliate withdrawal via GKAS and webhook settles it', async () => {
+	const created = await call('createAffiliate', 'PromoAuto', 'password123', 'usr_admin');
+	const affiliateId = created.data.id;
+	await seedUser('usr_auto2');
+	await sql('UPDATE users SET referred_by_affiliate = ? WHERE id = ?', affiliateId, 'usr_auto2');
+	const sale = await call('creditAffiliateSale', 'usr_auto2', 't3', 3000, 'frm_auto2', 'pay_auto3', Date.now());
+	assert.equal(sale, 300);
+	const req = await call('requestAffiliateWithdrawal', affiliateId, 200, '09171234567', Date.parse('2026-12-18T04:00:00Z'), 'GCASH', 'Juan Promo');
+	assert.equal(req.ok, true);
+	const approved = await call('adminAdvanceAffiliateWithdrawal', req.data.id, 'approve');
+	assert.equal(approved.ok, true);
+	assert.equal(approved.data.status, 'PROCESSING');
+	const row = await first('SELECT status, provider_order_no, sending_at FROM affiliate_withdrawals WHERE id = ?', req.data.id);
+	assert.equal(row.status, 'PROCESSING');
+	assert.match(row.provider_order_no, /^PAYOUT_/);
+	assert.equal(row.sending_at, null);
+	const raw = JSON.stringify({ orderNo: row.provider_order_no, status: 'success' });
+	const webhook = await call('webhook', raw, signWebhook(raw));
+	assert.equal(webhook.status, 200);
+	const settled = await first('SELECT status FROM affiliate_withdrawals WHERE id = ?', req.data.id);
+	assert.equal(settled.status, 'SENT');
+	const acct = await first('SELECT earned, held, lifetime_withdrawn FROM affiliate_accounts WHERE affiliate_id = ?', affiliateId);
+	assert.equal(acct.held, 0);
+	assert.equal(acct.lifetime_withdrawn, 195, 'net ₱195 after 2.5% fee on ₱200');
+});

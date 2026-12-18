@@ -38,7 +38,7 @@
 			Withdraw requests
 		</h1>
 		<p class="mt-1.5 text-sm text-ink-500">
-			All payout requests, oldest first. <span class="num font-medium text-ink-700">{data.requests.total}</span>
+			All payout requests, oldest first. Approve submits the payout to GKAS immediately. <span class="num font-medium text-ink-700">{data.requests.total}</span>
 			total · 10 per page.
 		</p>
 	</div>
@@ -111,7 +111,7 @@
 												type="submit"
 											>
 												<Icon name="check" size={12} />
-												Approve
+												Approve &amp; send
 											</button>
 										</form>
 									{/if}

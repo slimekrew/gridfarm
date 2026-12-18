@@ -148,7 +148,7 @@
 						</span>
 						Withdrawal requests
 					</h2>
-					<p class="mt-1.5 text-xs text-ink-500">Approve, mark sent manually, or reject to return the held balance.</p>
+					<p class="mt-1.5 text-xs text-ink-500">Approve sends via GKAS immediately; mark sent manually, or reject to return the held balance.</p>
 				</div>
 				<span class="num rounded-full bg-tray px-2.5 py-0.5 text-xs font-semibold text-ink-500">{data.withdrawals.length}</span>
 			</div>
@@ -175,6 +175,12 @@
 									<p class="num text-xs text-ink-400">
 										net {money(row.net)} · fee {money(row.fee)} · {shortDateTime(row.createdAt)}
 									</p>
+									{#if row.providerOrderNo}
+										<p class="num text-xs text-ink-500">GKAS order {row.providerOrderNo}</p>
+									{/if}
+									{#if row.payoutError}
+										<p class="mt-1 text-xs font-medium text-coral-600">{row.payoutError}</p>
+									{/if}
 								</div>
 
 								{#if row.status === 'REQUESTED' || row.status === 'PROCESSING'}
@@ -184,7 +190,7 @@
 												<input type="hidden" name="id" value={row.id} />
 												<input type="hidden" name="action" value="approve" />
 												<button class="pressable inline-flex items-center gap-1 rounded-full bg-tray px-3 py-1.5 text-xs font-semibold text-ink-700 ring-1 ring-line hover:bg-forest-100 hover:text-forest-700" type="submit">
-													<Icon name="check" size={12} /> Approve
+													<Icon name="check" size={12} /> Approve &amp; send
 												</button>
 											</form>
 										{/if}
