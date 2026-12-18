@@ -38,7 +38,7 @@
 			Withdraw requests
 		</h1>
 		<p class="mt-1.5 text-sm text-ink-500">
-			All payout requests, oldest first. Approve submits the payout to GKAS immediately. <span class="num font-medium text-ink-700">{data.requests.total}</span>
+			All payout requests, oldest first. Mark processing first, then Pay now sends via GKAS automatically. <span class="num font-medium text-ink-700">{data.requests.total}</span>
 			total · 10 per page.
 		</p>
 	</div>
@@ -112,34 +112,37 @@
 												type="submit"
 											>
 												<Icon name="check" size={12} />
-												Approve &amp; send
+												Mark processing
 											</button>
 										</form>
 									{/if}
-									{#if !row.providerOrderNo}
+									{#if row.status === 'PROCESSING' && !row.providerOrderNo}
 										<form method="POST" action="?/advance">
 											<input type="hidden" name="id" value={row.id} />
-											<input type="hidden" name="action" value="gkas" />
+											<input type="hidden" name="action" value="pay" />
 											<button
 												class="pressable inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-teal-500 to-forest-500 px-3.5 py-1.5 text-xs font-bold text-white hover:brightness-105"
 												type="submit"
 											>
 												<Icon name="arrow-up-right" size={12} />
-												Send via GKAS
+												Pay now
+											</button>
+										</form>
+										<form method="POST" action="?/advance">
+											<input type="hidden" name="id" value={row.id} />
+											<input type="hidden" name="action" value="send" />
+											<button
+												class="pressable inline-flex items-center gap-1 rounded-full border border-line-strong bg-card px-3.5 py-1.5 text-xs font-semibold text-ink-700 hover:border-forest-400"
+												type="submit"
+											>
+												<Icon name="check" size={12} />
+												Mark sent (manual)
 											</button>
 										</form>
 									{/if}
-									<form method="POST" action="?/advance">
-										<input type="hidden" name="id" value={row.id} />
-										<input type="hidden" name="action" value="send" />
-										<button
-											class="pressable inline-flex items-center gap-1 rounded-full border border-line-strong bg-card px-3.5 py-1.5 text-xs font-semibold text-ink-700 hover:border-forest-400"
-											type="submit"
-										>
-											<Icon name="check" size={12} />
-											Mark sent (manual)
-										</button>
-									</form>
+									{#if row.status === 'PROCESSING' && row.providerOrderNo}
+										<span class="rounded-full bg-forest-100 px-3 py-1.5 text-xs font-semibold text-forest-700">GKAS payout pending</span>
+									{/if}
 									{#if rejectId === row.id}
 										<form method="POST" action="?/advance" class="inline-flex items-center gap-1.5">
 											<input type="hidden" name="id" value={row.id} />
@@ -159,7 +162,7 @@
 												Cancel
 											</button>
 										</form>
-									{:else}
+									{:else if !row.providerOrderNo}
 										<button
 											type="button"
 											onclick={() => (rejectId = row.id)}

@@ -24,7 +24,7 @@ export const actions: Actions = {
 
 		const form = await request.formData();
 		const id = String(form.get('id') ?? '');
-		const action = String(form.get('action') ?? '') as 'approve' | 'send' | 'reject' | 'gkas';
+		const action = String(form.get('action') ?? '') as 'approve' | 'pay' | 'send' | 'reject' | 'gkas';
 
 		if (action === 'gkas') {
 			const result = id.startsWith('awd_')
@@ -34,13 +34,13 @@ export const actions: Actions = {
 			return { ok: true, status: result.status, providerOrderNo: result.providerOrderNo };
 		}
 
-		if (!['approve', 'send', 'reject'].includes(action)) {
+		if (!['approve', 'pay', 'send', 'reject'].includes(action)) {
 			return fail(400, { error: 'Unknown action.' });
 		}
 
 		const result = id.startsWith('awd_')
-			? await adminAdvanceAffiliateWithdrawal(db, id, action as 'approve' | 'send' | 'reject')
-			: await adminAdvance(db, id, action as 'approve' | 'send' | 'reject');
+			? await adminAdvanceAffiliateWithdrawal(db, id, action as 'approve' | 'pay' | 'send' | 'reject')
+			: await adminAdvance(db, id, action as 'approve' | 'pay' | 'send' | 'reject');
 		if (!result.ok) return fail(400, { error: result.error });
 		return { ok: true, status: result.data.status };
 	}

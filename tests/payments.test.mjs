@@ -650,15 +650,23 @@ test('affiliate sale credits 10% once and withdrawals hold, reject, and send cle
 	assert.equal(adminRows[0].commissionEarned, 380);
 });
 
-test('approve auto-sends normal withdrawal via GKAS and webhook settles it', async () => {
+test('mark processing then pay sends normal withdrawal via GKAS and webhook settles it', async () => {
 	await seedUser('usr_auto', 500, 0);
 	await seedFarm('frm_auto', 'usr_auto');
 	const now = Date.parse('2026-12-17T04:00:00Z');
 	const req = await call('requestWithdrawal', 'usr_auto', 200, '09171234567', 'earned', now);
 	assert.equal(req.ok, true);
+	const earlyPay = await call('adminAdvance', req.data.id, 'pay');
+	assert.equal(earlyPay.ok, false, 'pay is blocked until the payout is marked processing');
 	const approved = await call('adminAdvance', req.data.id, 'approve');
 	assert.equal(approved.ok, true);
 	assert.equal(approved.data.status, 'PROCESSING');
+	const queued = await first('SELECT status, provider_order_no FROM withdrawals WHERE id = ?', req.data.id);
+	assert.equal(queued.status, 'PROCESSING');
+	assert.equal(queued.provider_order_no, null, 'mark processing must not call GKAS');
+	const paid = await call('adminAdvance', req.data.id, 'pay');
+	assert.equal(paid.ok, true);
+	assert.equal(paid.data.status, 'PROCESSING');
 	const row = await first('SELECT status, provider_order_no, sending_at FROM withdrawals WHERE id = ?', req.data.id);
 	assert.equal(row.status, 'PROCESSING');
 	assert.match(row.provider_order_no, /^PAYOUT_/);
@@ -676,7 +684,7 @@ test('approve auto-sends normal withdrawal via GKAS and webhook settles it', asy
 	assert.equal(acct.lifetime_withdrawn, 195);
 });
 
-test('approve auto-sends affiliate withdrawal via GKAS and webhook settles it', async () => {
+test('mark processing then pay sends affiliate withdrawal via GKAS and webhook settles it', async () => {
 	const created = await call('createAffiliate', 'PromoAuto', 'password123', 'usr_admin');
 	const affiliateId = created.data.id;
 	await seedUser('usr_auto2');
@@ -685,9 +693,16 @@ test('approve auto-sends affiliate withdrawal via GKAS and webhook settles it', 
 	assert.equal(sale, 300);
 	const req = await call('requestAffiliateWithdrawal', affiliateId, 200, '09171234567', Date.parse('2026-12-18T04:00:00Z'), 'GCASH', 'Juan Promo');
 	assert.equal(req.ok, true);
+	const earlyPay = await call('adminAdvanceAffiliateWithdrawal', req.data.id, 'pay');
+	assert.equal(earlyPay.ok, false, 'pay is blocked until the payout is marked processing');
 	const approved = await call('adminAdvanceAffiliateWithdrawal', req.data.id, 'approve');
 	assert.equal(approved.ok, true);
 	assert.equal(approved.data.status, 'PROCESSING');
+	const queued = await first('SELECT status, provider_order_no FROM affiliate_withdrawals WHERE id = ?', req.data.id);
+	assert.equal(queued.status, 'PROCESSING');
+	assert.equal(queued.provider_order_no, null, 'mark processing must not call GKAS');
+	const paid = await call('adminAdvanceAffiliateWithdrawal', req.data.id, 'pay');
+	assert.equal(paid.ok, true);
 	const row = await first('SELECT status, provider_order_no, sending_at FROM affiliate_withdrawals WHERE id = ?', req.data.id);
 	assert.equal(row.status, 'PROCESSING');
 	assert.match(row.provider_order_no, /^PAYOUT_/);

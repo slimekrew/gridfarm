@@ -506,7 +506,7 @@ export async function cancelAffiliateWithdrawal(
 export async function adminAdvanceAffiliateWithdrawal(
 	db: DB,
 	id: string,
-	action: 'approve' | 'send' | 'reject'
+	action: 'approve' | 'pay' | 'send' | 'reject'
 ): Promise<AffiliateResult<{ status: string }>> {
 	const row = await first<{
 		id: string;
@@ -523,9 +523,24 @@ export async function adminAdvanceAffiliateWithdrawal(
 	const now = Date.now();
 
 	if (action === 'approve') {
-		if (row.status !== 'REQUESTED') return { ok: false, error: 'Only requested payouts can be approved.' };
-		// Approval submits to GKAS Pay-Out immediately. A gateway failure leaves
-		// the row REQUESTED with `payout_error` set for a retry or manual settle.
+		if (row.status !== 'REQUESTED') return { ok: false, error: 'Only requested payouts can be marked processing.' };
+		const ok = await guardedUpdate(
+			db,
+			`UPDATE affiliate_withdrawals SET status = 'PROCESSING', updated_at = ? WHERE id = ? AND status = 'REQUESTED'`,
+			now,
+			id
+		);
+		return ok
+			? { ok: true, data: { status: 'PROCESSING' } }
+			: { ok: false, error: 'State changed.' };
+	}
+
+	if (action === 'pay') {
+		if (row.status !== 'PROCESSING') {
+			return { ok: false, error: 'Mark the payout processing first.' };
+		}
+		// Final step: submit to GKAS Pay-Out. A gateway failure leaves the row
+		// PROCESSING with `payout_error` set for a retry or manual settle.
 		const sent = await sendAffiliateWithdrawalViaGkas(db, id);
 		if (!sent.ok) return { ok: false, error: sent.error };
 		return { ok: true, data: { status: sent.status } };

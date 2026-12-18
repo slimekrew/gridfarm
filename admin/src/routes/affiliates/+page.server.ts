@@ -37,8 +37,8 @@ export const actions: Actions = {
 		if (!locals.user?.isAdmin) return fail(403, { error: 'Admins only' });
 		const form = await request.formData();
 		const id = String(form.get('id') ?? '');
-		const action = String(form.get('action') ?? '') as 'approve' | 'send' | 'reject';
-		if (!['approve', 'send', 'reject'].includes(action)) {
+		const action = String(form.get('action') ?? '') as 'approve' | 'pay' | 'send' | 'reject';
+		if (!['approve', 'pay', 'send', 'reject'].includes(action)) {
 			return fail(400, { error: 'Unknown action.' });
 		}
 		const result = await adminAdvanceAffiliateWithdrawal(getDb(), id, action);

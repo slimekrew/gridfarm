@@ -40,6 +40,8 @@ export interface AdminQueueRow {
 	destination: string;
 	bankCode: string;
 	payoutName: string | null;
+	providerOrderNo: string | null;
+	payoutError: string | null;
 	source: 'earned' | 'credit';
 	createdAt: number;
 	review: boolean;
@@ -97,6 +99,8 @@ export async function adminQueuePage(db: DB, page: number): Promise<PageResult<A
 		destination: string;
 		bank_code: string | null;
 		payout_name: string | null;
+		provider_order_no: string | null;
+		payout_error: string | null;
 		source: string;
 		created_at: number;
 	}>(
@@ -104,13 +108,13 @@ export async function adminQueuePage(db: DB, page: number): Promise<PageResult<A
 		`SELECT * FROM (
 		   SELECT 'user' AS kind, w.id, w.user_id, u.email, w.amount, w.fee, w.net, w.status,
 		          w.destination, w.bank_code, COALESCE(w.payout_name, u.payout_name) AS payout_name,
-		          w.source, w.created_at
+		          w.provider_order_no, w.payout_error, w.source, w.created_at
 		   FROM withdrawals w JOIN users u ON u.id = w.user_id
 		   WHERE w.status IN ('REQUESTED', 'PROCESSING')
 		   UNION ALL
 		   SELECT 'affiliate' AS kind, w.id, w.affiliate_id, a.username, w.amount, w.fee, w.net, w.status,
 		          w.destination, w.bank_code, w.payout_name,
-		          'earned' AS source, w.created_at
+		          w.provider_order_no, w.payout_error, 'earned' AS source, w.created_at
 		   FROM affiliate_withdrawals w JOIN affiliates a ON a.id = w.affiliate_id
 		   WHERE w.status IN ('REQUESTED', 'PROCESSING')
 		 ) q
@@ -133,6 +137,8 @@ export async function adminQueuePage(db: DB, page: number): Promise<PageResult<A
 			destination: r.destination,
 			bankCode: r.bank_code ?? 'GCASH',
 			payoutName: r.payout_name,
+			providerOrderNo: r.provider_order_no,
+			payoutError: r.payout_error,
 			source: r.source === 'credit' ? 'credit' : 'earned',
 			createdAt: r.created_at,
 			review: r.amount > WITHDRAW.manualReviewAbove

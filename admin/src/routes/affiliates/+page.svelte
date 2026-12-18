@@ -148,7 +148,7 @@
 						</span>
 						Withdrawal requests
 					</h2>
-					<p class="mt-1.5 text-xs text-ink-500">Approve sends via GKAS immediately; mark sent manually, or reject to return the held balance.</p>
+					<p class="mt-1.5 text-xs text-ink-500">Mark processing first, then Pay now sends via GKAS automatically. Reject returns the held balance.</p>
 				</div>
 				<span class="num rounded-full bg-tray px-2.5 py-0.5 text-xs font-semibold text-ink-500">{data.withdrawals.length}</span>
 			</div>
@@ -190,17 +190,29 @@
 												<input type="hidden" name="id" value={row.id} />
 												<input type="hidden" name="action" value="approve" />
 												<button class="pressable inline-flex items-center gap-1 rounded-full bg-tray px-3 py-1.5 text-xs font-semibold text-ink-700 ring-1 ring-line hover:bg-forest-100 hover:text-forest-700" type="submit">
-													<Icon name="check" size={12} /> Approve &amp; send
+													<Icon name="check" size={12} /> Mark processing
 												</button>
 											</form>
 										{/if}
-										<form method="POST" action="?/advance">
-											<input type="hidden" name="id" value={row.id} />
-											<input type="hidden" name="action" value="send" />
-											<button class="pressable inline-flex items-center gap-1 rounded-full border border-line-strong bg-card px-3 py-1.5 text-xs font-semibold text-ink-700 hover:border-forest-400" type="submit">
-												<Icon name="check" size={12} /> Mark sent
-											</button>
-										</form>
+										{#if row.status === 'PROCESSING' && !row.providerOrderNo}
+											<form method="POST" action="?/advance">
+												<input type="hidden" name="id" value={row.id} />
+												<input type="hidden" name="action" value="pay" />
+												<button class="pressable inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-teal-500 to-forest-500 px-3 py-1.5 text-xs font-bold text-white hover:brightness-105" type="submit">
+													<Icon name="arrow-up-right" size={12} /> Pay now
+												</button>
+											</form>
+											<form method="POST" action="?/advance">
+												<input type="hidden" name="id" value={row.id} />
+												<input type="hidden" name="action" value="send" />
+												<button class="pressable inline-flex items-center gap-1 rounded-full border border-line-strong bg-card px-3 py-1.5 text-xs font-semibold text-ink-700 hover:border-forest-400" type="submit">
+													<Icon name="check" size={12} /> Mark sent manual
+												</button>
+											</form>
+										{/if}
+										{#if row.status === 'PROCESSING' && row.providerOrderNo}
+											<span class="rounded-full bg-forest-100 px-3 py-1.5 text-xs font-semibold text-forest-700">GKAS payout pending</span>
+										{/if}
 										{#if rejectId === row.id}
 											<form method="POST" action="?/advance" class="inline-flex items-center gap-1.5">
 												<input type="hidden" name="id" value={row.id} />
@@ -210,7 +222,7 @@
 												</button>
 												<button type="button" onclick={() => (rejectId = null)} class="pressable rounded-full px-2.5 py-1.5 text-xs font-semibold text-ink-500 hover:bg-tray">Cancel</button>
 											</form>
-										{:else}
+										{:else if !row.providerOrderNo}
 											<button type="button" onclick={() => (rejectId = row.id)} class="pressable inline-flex items-center gap-1 rounded-full border border-coral-300 px-3 py-1.5 text-xs font-semibold text-coral-600 hover:bg-coral-100">
 												<Icon name="x" size={12} /> Reject
 											</button>
